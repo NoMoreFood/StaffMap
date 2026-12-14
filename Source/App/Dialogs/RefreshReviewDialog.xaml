@@ -1,0 +1,73 @@
+<Window x:Class="StaffMap.RefreshReviewDialog" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Review AD Changes" Width="920" Height="620" MinWidth="560" MinHeight="380"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResizeWithGrip"
+        Style="{StaticResource DialogWindow}">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="oInstructions" Text="Choose changes to apply. Nothing is selected automatically, so local edits stay in place unless you select a replacement. New containers include their directory members and nested containers."
+                   TextWrapping="Wrap"/>
+        <DockPanel Grid.Row="1" Margin="0,12">
+            <Label Content="_Filter" Target="{Binding ElementName=oFilter}" Padding="0,0,10,0"
+                   VerticalAlignment="Center"/>
+            <Button x:Name="oSelectShown" Content="Select All Shown" DockPanel.Dock="Right" Margin="10,0,0,0"
+                    IsEnabled="{Binding HasItems, ElementName=oChanges}" Click="SelectShown_Click"/>
+            <TextBox x:Name="oFilter" MinHeight="30" Padding="6,4"
+                     AutomationProperties.Name="Filter AD Changes"/>
+        </DockPanel>
+        <ListBox x:Name="oChanges" Grid.Row="2" Style="{StaticResource SelectionList}"
+                 AutomationProperties.Name="Active Directory Changes">
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    <Setter Property="Padding" Value="10,8"/>
+                    <Setter Property="AutomationProperties.Name" Value="{Binding Item}"/>
+                </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <CheckBox Style="{StaticResource SelectionCheckMark}"
+                                  VerticalAlignment="Top" Margin="0,3,10,0"/>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="{Binding Item}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding Field}" Margin="0,2,0,5" TextWrapping="Wrap"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="Current" Foreground="{DynamicResource ChartSecondaryTextBrush}"/>
+                                    <TextBlock Text="{Binding Current}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="Active Directory" Foreground="{DynamicResource ChartSecondaryTextBrush}"/>
+                                    <TextBlock Text="{Binding Incoming}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <DockPanel Grid.Row="3" Margin="0,14,0,0" LastChildFill="True">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="oApply" Content="_Apply Selected" MinWidth="105" Padding="12,6" Margin="12,0,8,0"
+                        IsDefault="True" IsEnabled="False" Click="Apply_Click"/>
+                <Button Content="_Cancel" MinWidth="80" Padding="12,6" IsCancel="True"/>
+            </StackPanel>
+            <TextBlock x:Name="oSelectionStatus" VerticalAlignment="Center" TextWrapping="Wrap"/>
+        </DockPanel>
+    </Grid>
+</Window>

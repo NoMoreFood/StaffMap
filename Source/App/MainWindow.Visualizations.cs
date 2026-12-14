@@ -1,0 +1,788 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Ribbon;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using Level = StaffMap.OrgLevelConstruction.OrgLevel;
+
+namespace StaffMap
+{
+    public partial class MainWindow
+    {
+        private const string AutomaticLayout = "Automatic";
+        private Guid? focusedPositionId;
+        private bool configuringVisualization;
+        private readonly Dictionary<Button, string> visualizationFills = new Dictionary<Button, string>();
+
+        private sealed class WeightedDepartment
+        {
+            internal Level Level;
+            internal IEnumerable<Level> Path;
+            internal readonly List<WeightedDepartment> Children = new List<WeightedDepartment>();
+            internal int Total;
+            internal bool IsDirect;
+            internal string Caption => Level.Caption + (IsDirect ? " — This Level" : "") + "\n" + Total.ToString("N0");
+        }
+
+        private static OrgLayoutStyle InitialLayout(Level root)
+        {
+            // A three-tier organization needs horizontal space for departments and vertical space for their teams.
+            if (root?.DepthBelow != 2 || root.oSubs.Count < 2) return OrgLayoutStyle.VerticalTree;
+            const int columnTeams = 9, overviewTeams = 20, overviewPeople = 200;
+            int teams = root.TeamCount;
+            if (teams >= overviewTeams || OrgLevelConstruction.UniqueMembers(root)
+                .Take(overviewPeople).Count() == overviewPeople)
+                return OrgLayoutStyle.TeamOverview;
+            return teams >= columnTeams ? OrgLayoutStyle.DepartmentColumns : OrgLayoutStyle.VerticalTree;
+        }
+
+        private void SelectLayout(string name)
+        {
+            if (name == AutomaticLayout)
+            {
+                SelectedLayout = InitialLayout(focusPath.FirstOrDefault() ?? oActiveOrgLevel);
+                name = SelectedLayout.ToString();
+            }
+            else
+            {
+                if (!Enum.IsDefined(typeof(OrgLayoutStyle), name ?? "")) name = nameof(OrgLayoutStyle.VerticalTree);
+                SelectedLayout = (OrgLayoutStyle)Enum.Parse(typeof(OrgLayoutStyle), name);
+            }
+
+            // Keep the ribbon and overflow menu in sync without triggering a second layout change.
+            bool previous = bHandlingLayoutToggle;
+            bHandlingLayoutToggle = true;
+            try
+            {
+                foreach (var button in oLayoutStyleGroup.Items.OfType<RibbonToggleButton>())
+                    button.IsChecked = (string)button.Tag == name;
+                foreach (var item in oMoreLayouts.Items.OfType<RibbonMenuItem>())
+                    item.IsChecked = (string)item.Tag == name;
+            }
+            finally { bHandlingLayoutToggle = previous; }
+        }
+
+        private static bool IsPersonView(OrgLayoutStyle style) =>
+            style == OrgLayoutStyle.PersonFocus || style == OrgLayoutStyle.RelationshipNetwork;
+
+        private static bool IsOrthogonalTree(OrgLayoutStyle style) =>
+            style == OrgLayoutStyle.VerticalTree || style == OrgLayoutStyle.HorizontalTree ||
+            style == OrgLayoutStyle.PairedLeafTree;
+
+        private static bool IsDepartmentSummary(OrgLayoutStyle style) =>
+            style == OrgLayoutStyle.Treemap || style == OrgLayoutStyle.Sunburst ||
+            style == OrgLayoutStyle.Matrix || style == OrgLayoutStyle.RadialTree;
+
+        private bool ShowingOverview => SelectedLayout == OrgLayoutStyle.TeamOverview &&
+            focusPath.Count == 1 && oActiveOrgLevel.oSubs.Count > 0;
+
+        private void ConfigureVisualization(OrgLayoutStyle style)
+        {
+            visualizationFills.Clear();
+            bool people = IsPersonView(style);
+            oPersonTools.Visibility = people ? Visibility.Visible : Visibility.Collapsed;
+            oHierarchyTools.Visibility = people || style == OrgLayoutStyle.Matrix ?
+                Visibility.Collapsed : Visibility.Visible;
+            bool details = style != OrgLayoutStyle.Outline && !IsDepartmentSummary(style);
+            oTreeSpacingRow.Visibility = IsOrthogonalTree(style) ? Visibility.Visible : Visibility.Collapsed;
+            UpdateCustomFieldVisibility(details);
+            oInformationGroup.Visibility = details ? Visibility.Visible : Visibility.Collapsed;
+            oShowDottedLines.Visibility = details && !ShowingOverview && style != OrgLayoutStyle.PersonFocus ?
+                Visibility.Visible : Visibility.Collapsed;
+
+            // Clear the picker outside person views while retaining the last focused position.
+            configuringVisualization = true;
+            try
+            {
+                var users = people ? Members(oActiveOrgLevel).Where(MatchesFilter)
+                    .OrderBy(user => user.NameText, StringComparer.CurrentCultureIgnoreCase).ToArray() :
+                    Array.Empty<UserStruct>();
+                var selected = users.Length == 0 ? null :
+                    users.FirstOrDefault(user => user.PositionId == focusedPositionId) ??
+                    users.FirstOrDefault(user => user.Manager == null) ?? users[0];
+                oFocusPerson.ItemsSource = users;
+                oFocusPerson.SelectedItem = selected;
+                if (people) focusedPositionId = selected?.PositionId;
+            }
+            finally { configuringVisualization = false; }
+        }
+
+        private void FocusPerson_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (configuringVisualization || bBusy || !(oFocusPerson.SelectedItem is UserStruct user)) return;
+            focusedPositionId = user.PositionId;
+            GenerateLayout();
+        }
+
+        private void FocusVisualizationPerson(UserStruct user)
+        {
+            if (bBusy) return;
+            focusedPositionId = user.PositionId;
+            if (SelectedLayout != OrgLayoutStyle.RelationshipNetwork) SelectLayout(nameof(OrgLayoutStyle.PersonFocus));
+            GenerateLayout();
+        }
+
+        private TextBlock VisualizationText(string text, bool heading = false)
+        {
+            return new TextBlock
+            {
+                Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 4, 4, 8),
+                FontWeight = heading ? FontWeights.SemiBold : FontWeights.Normal,
+                FontSize = FontSize + (heading ? 2 : 0)
+            };
+        }
+
+        private Button DepartmentButton(Level level, string text, IEnumerable<Level> path,
+            FrameworkElement content = null)
+        {
+            var button = new Button
+            {
+                Content = content ?? VisualizationText(text), Tag = level, ToolTip = text,
+                HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(4)
+            };
+            AutomationProperties.SetName(button, text);
+            button.Click += (sender, args) => { if (!bBusy && level != oActiveOrgLevel) ShowFocusedDepartment(path); };
+            return button;
+        }
+
+        private double PersonCardWidth => Math.Max(240, FontSize * 18);
+
+        private Border PersonCard(UserStruct user, bool selected = false)
+        {
+            var content = new StackPanel();
+            var person = new OrgIndividual(user);
+            person.UseCardLayout();
+            content.Children.Add(person);
+            var focus = new Button
+            {
+                Content = selected ? "Selected Person" : "Focus", IsEnabled = !selected,
+                HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(4, 8, 4, 0)
+            };
+            AutomationProperties.SetName(focus, "Focus On " + user.NameText);
+            focus.Click += (sender, args) => FocusVisualizationPerson(user);
+            content.Children.Add(focus);
+            var card = new Border
+            {
+                Child = content, MaxWidth = PersonCardWidth, Padding = new Thickness(10),
+                BorderThickness = new Thickness(selected ? 2 : 1), CornerRadius = new CornerRadius(6), Tag = user
+            };
+            card.SetResourceReference(Border.BackgroundProperty, "ChartSurfaceBrush");
+            card.SetResourceReference(Border.BorderBrushProperty, selected ? "ChartAccentBrush" : "ChartBorderBrush");
+            AutomationProperties.SetName(card, user.NameText);
+            return card;
+        }
+
+        private void RenderVisualization(OrgLayoutStyle style)
+        {
+            var panel = new StackPanel();
+            oCanvas.Children.Add(panel);
+            string layoutName = style.ToString();
+            string title = oMoreLayouts.Items.OfType<RibbonMenuItem>()
+                .Single(item => (string)item.Tag == layoutName).Header.ToString();
+            panel.Children.Add(VisualizationText(title + " — " + oActiveOrgLevel.Caption, true));
+            if (IsPersonView(style))
+            {
+                if (!(oFocusPerson.SelectedItem is UserStruct selected))
+                {
+                    panel.Children.Add(VisualizationText("No Positions Match The Current Filters"));
+                    return;
+                }
+                var users = (UserStruct[])oFocusPerson.ItemsSource;
+                if (style == OrgLayoutStyle.PersonFocus) panel.Children.Add(RenderPersonFocus(selected, users));
+                else RenderRelationshipNetwork(panel, selected, users);
+                return;
+            }
+            if (style == OrgLayoutStyle.Outline)
+            {
+                panel.Children.Add(RenderOutline());
+                return;
+            }
+
+            string metric = filterOccupancy == VacantPositions ? "vacancies" : "people";
+            if (style == OrgLayoutStyle.Matrix)
+            {
+                panel.Children.Add(VisualizationText("Unique " + metric +
+                    " per container and site. Shared memberships can appear in several rows. " +
+                    "Blank cells count as zero. Select a count to browse."));
+                panel.Children.Add(RenderMatrix());
+            }
+            else
+            {
+                var root = BuildWeightedDepartments();
+                panel.Children.Add(VisualizationText(root.Total.ToString("N0") + " unique " + metric +
+                    ". Shared memberships are counted in their first container. Select a container to focus."));
+                if (root.Total == 0)
+                    panel.Children.Add(VisualizationText("No " + metric + " match the current filters."));
+                else panel.Children.Add(style == OrgLayoutStyle.Treemap ? RenderTreemap(root) : RenderSunburst(root));
+            }
+        }
+
+        private FrameworkElement RenderPersonFocus(UserStruct selected, UserStruct[] users)
+        {
+            const double sideMargin = 8;
+            double columnWidth = PersonCardWidth + 2 * sideMargin;
+            var grid = new Grid();
+            for (int index = 0; index < 3; index++)
+            {
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(columnWidth) });
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            }
+            void AddSection(string title, IEnumerable<UserStruct> people, int row, int column, int span = 1)
+            {
+                var section = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
+                section.Children.Add(VisualizationText(title, true));
+                var cards = new WrapPanel { Width = columnWidth * span };
+                foreach (var user in people)
+                {
+                    var card = PersonCard(user, user == selected);
+                    card.Margin = new Thickness(sideMargin, 0, sideMargin, 12);
+                    cards.Children.Add(card);
+                }
+                section.Children.Add(cards);
+                if (cards.Children.Count == 0) section.Children.Add(VisualizationText("None In This View"));
+                Grid.SetRow(section, row);
+                Grid.SetColumn(section, column);
+                Grid.SetColumnSpan(section, span);
+                grid.Children.Add(section);
+            }
+
+            // Only actual primary reporting relationships establish managers, peers, and direct reports.
+            var manager = selected.Manager;
+            var peers = manager == null ? Array.Empty<UserStruct>() :
+                users.Where(user => user != selected && user.Manager == manager).ToArray();
+            int leftCount = (peers.Length + 1) / 2;
+            AddSection("Manager", users.Where(user => user == manager), 0, 1);
+            AddSection("Selected Person", new[] { selected }, 1, 1);
+            AddSection("Peers", peers.Take(leftCount), 1, 0);
+            if (leftCount < peers.Length) AddSection("Peers", peers.Skip(leftCount), 1, 2);
+            AddSection("Direct Reports", users.Where(user => user.Manager == selected), 2, 0, 3);
+            return grid;
+        }
+
+        private void RenderRelationshipNetwork(Panel panel, UserStruct selected, UserStruct[] users)
+        {
+            bool secondary = oShowDottedLines.IsChecked == true;
+            var neighbors = users.Where(user => user != selected &&
+                (user.Manager == selected || selected.Manager == user || secondary &&
+                    (user.SecondaryManagers.Contains(selected) || selected.SecondaryManagers.Contains(user))))
+                .ToArray();
+            var cards = neighbors.Append(selected).ToDictionary(user => user,
+                user => PersonCard(user, user == selected));
+
+            // Measure cards in the chart so connectors use the displayed font, text size and layout rounding.
+            var legend = VisualizationText("Arrows point from manager to report. Solid lines show primary reporting. " +
+                "Dashed lines show secondary reporting.");
+            var canvas = new Canvas();
+            panel.Children.Add(legend);
+            panel.Children.Add(canvas);
+            foreach (var card in cards.Values) canvas.Children.Add(card);
+            canvas.UpdateLayout();
+            canvas.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            double width = cards.Values.Max(card => card.DesiredSize.Width);
+            double height = cards.Values.Max(card => card.DesiredSize.Height);
+            double diagonal = Math.Sqrt(width * width + height * height) + 32;
+            double radius = Math.Max(diagonal, neighbors.Length * diagonal / 5);
+            var bounds = Rect.Empty;
+            void PlaceCard(Border card, double x, double y)
+            {
+                var origin = new Point(x - card.DesiredSize.Width / 2, y - card.DesiredSize.Height / 2);
+                Canvas.SetLeft(card, origin.X);
+                Canvas.SetTop(card, origin.Y);
+                bounds.Union(new Rect(origin, card.DesiredSize));
+            }
+            for (int index = 0; index < neighbors.Length; index++)
+            {
+                double angle = index * Math.PI * 2 / neighbors.Length - Math.PI / 2;
+                PlaceCard(cards[neighbors[index]], radius * Math.Cos(angle), radius * Math.Sin(angle));
+            }
+            PlaceCard(cards[selected], 0, 0);
+            bounds.Inflate(8, 8);
+            canvas.Width = bounds.Width;
+            canvas.Height = bounds.Height;
+            legend.MaxWidth = Math.Max(canvas.Width, PersonCardWidth * 2);
+            foreach (var card in cards.Values)
+            {
+                Canvas.SetLeft(card, Canvas.GetLeft(card) - bounds.Left);
+                Canvas.SetTop(card, Canvas.GetTop(card) - bounds.Top);
+            }
+
+            // Trim each link to the two card edges before drawing the arrowhead.
+            Point Center(Border card) => new Point(Canvas.GetLeft(card) + card.DesiredSize.Width / 2,
+                Canvas.GetTop(card) + card.DesiredSize.Height / 2);
+            Vector EdgeOffset(Size size, Vector direction) => direction /
+                Math.Max(Math.Abs(direction.X) / (size.Width / 2), Math.Abs(direction.Y) / (size.Height / 2));
+
+            // Draw directed links only among the selected person's immediate reporting neighborhood.
+            foreach (var pair in cards)
+            {
+                var primary = pair.Key.Manager;
+                IEnumerable<UserStruct> managers = primary == null ? Array.Empty<UserStruct>() : new[] { primary };
+                if (secondary && pair.Key.SecondaryManagers.Length > 0)
+                    managers = managers.Concat(pair.Key.SecondaryManagers).Distinct();
+                foreach (var manager in managers)
+                {
+                    if (!cards.TryGetValue(manager, out var source)) continue;
+                    var target = pair.Value;
+                    Point start = Center(source), end = Center(target);
+                    Vector direction = end - start;
+                    if (direction.Length == 0) continue;
+                    start += EdgeOffset(source.DesiredSize, direction);
+                    end -= EdgeOffset(target.DesiredSize, direction);
+                    direction.Normalize();
+                    var wing = new Vector(-direction.Y, direction.X) * 5;
+                    bool dotted = manager != primary;
+                    var line = new Polyline
+                    {
+                        Points = new PointCollection { start, end, end - direction * 10 + wing, end,
+                            end - direction * 10 - wing },
+                        StrokeThickness = 1.5, IsHitTestVisible = false,
+                        Tag = dotted ? "DottedReportingLine" : "PrimaryReportingLine"
+                    };
+                    if (dotted) line.StrokeDashArray = new DoubleCollection { 4, 3 };
+                    line.SetResourceReference(Shape.StrokeProperty, "ChartSecondaryTextBrush");
+                    Panel.SetZIndex(line, -1);
+                    canvas.Children.Add(line);
+                }
+            }
+        }
+
+        private FrameworkElement RenderOutline()
+        {
+            bool showTitle = UserStruct.TitleVisible == Visibility.Visible;
+            bool showAway = UserStruct.AwayDurationVisible == Visibility.Visible;
+            var reports = Members(oActiveOrgLevel).Where(MatchesFilter).ToLookup(user => user.Manager);
+            var totals = new Dictionary<UserStruct, int>();
+            var focus = new MenuItem { Header = "Show Person Focus" };
+            var personMenu = new ContextMenu { Items = { focus } };
+            focus.Click += (sender, args) =>
+            {
+                if (personMenu.PlacementTarget is Button button && button.Tag is UserStruct user)
+                    FocusVisualizationPerson(user);
+            };
+            int TotalReports(UserStruct user)
+            {
+                if (!totals.TryGetValue(user, out int count))
+                {
+                    count = reports[user].Sum(report => 1 + TotalReports(report));
+                    totals.Add(user, count);
+                }
+                return count;
+            }
+            Grid Row(FrameworkElement name, string title, string site, string direct, string total, int depth,
+                UserStruct user = null)
+            {
+                var row = new Grid();
+                foreach (double width in new[] { Math.Max(180, 360 - depth * 20), showTitle ? 220 : 0, 160, 90, 90 })
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width) });
+                row.Children.Add(name);
+                string[] values = { title, site, direct, total };
+                for (int index = 0; index < values.Length; index++)
+                {
+                    if (index == 0 && !showTitle) continue;
+                    var label = VisualizationText(values[index]);
+                    label.VerticalAlignment = VerticalAlignment.Center;
+                    Grid.SetColumn(label, index + 1);
+                    row.Children.Add(label);
+                }
+                if (showAway)
+                {
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
+                    if (user != null || depth < 0)
+                    {
+                        var duration = VisualizationText(depth < 0 ? "Away Duration" : "");
+                        if (user != null) duration.SetBinding(TextBlock.TextProperty,
+                            new Binding(nameof(UserStruct.AwayDurationText)) { Source = user });
+                        Grid.SetColumn(duration, row.ColumnDefinitions.Count - 1);
+                        row.Children.Add(duration);
+                    }
+                }
+                return row;
+            }
+            TreeViewItem Department(Level level, int depth, IEnumerable<Level> path)
+            {
+                var item = new TreeViewItem
+                {
+                    Header = Row(DepartmentButton(level, level.Caption, path), "Container", "",
+                        CountedMembers(level, false).Count().ToString("N0"),
+                        CountedMembers(level).Count().ToString("N0"), depth),
+                    Tag = level, IsExpanded = !level.IsCollapsed && depth + 1 < visibleLevels,
+                    Style = (Style)FindResource("OutlineTreeItem")
+                };
+                var direct = level.Positions.Where(MatchesFilter);
+                if (item.IsExpanded)
+                {
+                    foreach (var user in direct)
+                    {
+                        var name = new Button
+                        {
+                            Content = VisualizationText(user.NameText), Tag = user, CommandParameter = level,
+                            HorizontalContentAlignment = HorizontalAlignment.Left, ToolTip = "Show Person Focus"
+                        };
+                        if (user.IsVacant) name.Click += (sender, args) => FocusVisualizationPerson(user);
+                        else
+                        {
+                            name.ToolTip = "View Contact Card";
+                            name.Click += (sender, args) => ShowContactCard(name, user);
+                            name.PreviewMouseDoubleClick += (sender, args) =>
+                            {
+                                if (args.ChangedButton != MouseButton.Left || user.InstantMessageAddress.Length == 0)
+                                    return;
+                                args.Handled = true;
+                                OfficePresence.StartConversation(new[] { user });
+                            };
+                            name.ContextMenu = personMenu;
+                        }
+                        item.Items.Add(new TreeViewItem
+                        {
+                            Header = Row(name, user.TitleText, user.SiteText, reports[user].Count().ToString("N0"),
+                                TotalReports(user).ToString("N0"), depth + 1, user),
+                            FontStyle = user.PositionFontStyle,
+                            Style = (Style)FindResource("OutlineTreeItem")
+                        });
+                    }
+                    foreach (var child in level.oSubs)
+                        item.Items.Add(Department(child, depth + 1, path.Append(child)));
+                }
+                // Keep the expander available without building hidden rows.
+                else if (level.oSubs.Count > 0 || direct.Any()) item.Items.Add("");
+                RoutedEventHandler toggle = (sender, args) =>
+                {
+                    if (args.OriginalSource != item || bBusy) return;
+                    SetCustomLevels();
+                    level.IsCollapsed = !item.IsExpanded;
+                    var scope = FocusManager.GetFocusScope(item);
+                    bool focused = FocusManager.GetFocusedElement(scope) == item;
+                    bool selected = item.IsSelected;
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (bClosing || !oCanvas.IsAncestorOf(item)) return;
+                        GenerateLayout(false);
+                        if (!focused && !selected) return;
+
+                        // Restore the same occurrence so arrow keys continue navigating the expanded branch.
+                        var row = Descendants<TreeViewItem>(oCanvas).First();
+                        foreach (var child in path)
+                            row = row?.Items.OfType<TreeViewItem>().FirstOrDefault(entry => entry.Tag == child);
+                        if (row == null) return;
+                        row.IsSelected = selected;
+                        if (focused) FocusManager.SetFocusedElement(scope, row);
+                    }));
+                };
+                item.Expanded += toggle;
+                item.Collapsed += toggle;
+                return item;
+            }
+            var tree = new TreeView { BorderThickness = new Thickness(0), Background = Brushes.Transparent };
+            tree.SetResourceReference(Control.ForegroundProperty, "ChartTextBrush");
+            ScrollViewer.SetHorizontalScrollBarVisibility(tree, ScrollBarVisibility.Disabled);
+            ScrollViewer.SetVerticalScrollBarVisibility(tree, ScrollBarVisibility.Disabled);
+            tree.Items.Add(Department(oActiveOrgLevel, 0, Array.Empty<Level>()));
+            var panel = new StackPanel();
+            panel.Children.Add(Row(VisualizationText("Container / Person", true),
+                "Title", "Site", "This Level", "Total", -1));
+            panel.Children.Add(tree);
+            return panel;
+        }
+
+        private IEnumerable<UserStruct> CountedMembers(Level level, bool descendants = true)
+        {
+            return (filterOccupancy == VacantPositions ? Members(level, descendants) :
+                OrgLevelConstruction.UniqueMembers(level, descendants)).Where(MatchesFilter);
+        }
+
+        private FrameworkElement RenderMatrix()
+        {
+            var members = CountedMembers(oActiveOrgLevel).ToArray();
+            var sites = members.Select(user => user.Site ?? "")
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(site => site, StringComparer.CurrentCultureIgnoreCase).ToArray();
+            if (sites.Length == 0) return VisualizationText("No Positions Match The Current Filters");
+            var grid = new Grid();
+            void Cell(FrameworkElement element, int row, int column)
+            {
+                Grid.SetRow(element, row);
+                Grid.SetColumn(element, column);
+                grid.Children.Add(element);
+            }
+            int Header(string label, double width)
+            {
+                int index = grid.ColumnDefinitions.Count;
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width) });
+                Cell(VisualizationText(label, true), 0, index);
+                return index;
+            }
+
+            // Use raw site values as keys even when several sites share a display label.
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Header("Container", 300);
+            var columns = new Dictionary<string, (int Index, string Label)>(
+                sites.Length, StringComparer.OrdinalIgnoreCase);
+            foreach (string site in sites)
+            {
+                string label = oActiveOrgLevel.TextRules?.Format("Site", site) ?? site;
+                if (string.IsNullOrWhiteSpace(label)) label = "Not Specified";
+                columns.Add(site, (Header(label, 130), label));
+            }
+            int totalColumn = Header("Total", 100);
+            string unit = filterOccupancy == VacantPositions ? " Vacancies" : " People";
+            var visited = new HashSet<Level>();
+            void AddRow(Level level, IEnumerable<Level> path)
+            {
+                if (!visited.Add(level)) return;
+                int row = grid.RowDefinitions.Count;
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                Cell(DepartmentButton(level, level.Caption, path), row, 0);
+                var users = level == oActiveOrgLevel ? members : CountedMembers(level);
+                int total = 0;
+                foreach (var group in users.GroupBy(user => user.Site ?? "", StringComparer.OrdinalIgnoreCase))
+                {
+                    string site = group.Key;
+                    var column = columns[site];
+                    int count = group.Count();
+                    total += count;
+                    string text = count.ToString("N0");
+                    var cell = new Grid { Margin = new Thickness(2) };
+                    var fill = new Border { Opacity = .12 + .55 * count / members.Length };
+                    fill.SetResourceReference(Border.BackgroundProperty, "ChartAccentBrush");
+                    cell.Children.Add(fill);
+                    var button = new Button
+                    {
+                        Content = text, Background = Brushes.Transparent,
+                        BorderThickness = new Thickness(0),
+                        Padding = new Thickness(8), ToolTip = "Show These Positions In Outline"
+                    };
+                    AutomationProperties.SetName(button, level.Caption + ", " + column.Label + ": " + text + unit);
+                    button.Click += (sender, args) =>
+                    {
+                        if (bBusy) return;
+                        filterSite = site;
+                        if (filterOccupancy == AllPositions) filterOccupancy = FilledPositions;
+                        ConfigureFilters(focusPath.First(), false);
+                        SelectLayout(nameof(OrgLayoutStyle.Outline));
+                        foreach (var child in OrgLevelConstruction.Levels(level)) child.IsCollapsed = false;
+                        ShowFocusedDepartment(path);
+                    };
+                    cell.Children.Add(button);
+                    Cell(cell, row, column.Index);
+                }
+                Cell(VisualizationText(total.ToString("N0")), row, totalColumn);
+                foreach (var child in level.oSubs) AddRow(child, path.Append(child));
+            }
+            AddRow(oActiveOrgLevel, Array.Empty<Level>());
+            return grid;
+        }
+
+        private WeightedDepartment BuildWeightedDepartments()
+        {
+            var departments = new HashSet<Level>();
+            var people = new HashSet<UserStruct>();
+            // Count shared departments and positions only on their first path through the hierarchy.
+            WeightedDepartment Visit(Level level, IEnumerable<Level> path)
+            {
+                if (!departments.Add(level)) return null;
+                int direct = level.Positions.Count(user => MatchesFilter(user) &&
+                    (filterOccupancy == VacantPositions || !user.IsVacant) && people.Add(user));
+                var node = new WeightedDepartment { Level = level, Path = path, Total = direct };
+                foreach (var child in level.oSubs)
+                {
+                    var next = Visit(child, path.Append(child));
+                    if (next == null || next.Total == 0) continue;
+                    node.Children.Add(next);
+                    node.Total += next.Total;
+                }
+
+                // Direct positions need a separate region only when there are also children to draw.
+                if (direct > 0 && node.Children.Count > 0)
+                    node.Children.Add(new WeightedDepartment
+                        { Level = level, Path = path, Total = direct, IsDirect = true });
+                return node;
+            }
+            return Visit(oActiveOrgLevel, Array.Empty<Level>());
+        }
+
+        private void SetRegionFill(Button button, int depth)
+        {
+            // Keep the resource key so clearing a search restores the current theme's color.
+            string fill = "ChartLevel" + depth % 4 + "Brush";
+            button.SetResourceReference(Control.BackgroundProperty, fill);
+            visualizationFills.Add(button, fill);
+        }
+
+        private FrameworkElement RenderTreemap(WeightedDepartment root)
+        {
+            var canvas = new Canvas { Width = 1100, Height = 700 };
+            void Draw(WeightedDepartment node, Rect bounds, int depth)
+            {
+                if (bounds.Width <= 2 || bounds.Height <= 2) return;
+                var tile = DepartmentButton(node.Level, node.Caption, node.Path);
+                tile.Width = bounds.Width;
+                tile.Height = bounds.Height;
+                tile.ClipToBounds = true;
+                tile.VerticalContentAlignment = VerticalAlignment.Top;
+                var label = (TextBlock)tile.Content;
+                label.MaxWidth = Math.Max(0, bounds.Width - 16);
+                label.TextWrapping = TextWrapping.NoWrap;
+                label.TextTrimming = TextTrimming.CharacterEllipsis;
+                SetRegionFill(tile, depth);
+                Canvas.SetLeft(tile, bounds.X);
+                Canvas.SetTop(tile, bounds.Y);
+                canvas.Children.Add(tile);
+                double header = FontSize * 3 + 14;
+                var children = node.Children;
+                if (children.Count == 0 || node.Level.IsCollapsed || depth + 1 >= visibleLevels ||
+                    bounds.Width < 100 || bounds.Height < header + 40) return;
+                var space = new Rect(bounds.X + 4, bounds.Y + header, bounds.Width - 8, bounds.Height - header - 4);
+                void Split(int start, int end, int total, Rect area)
+                {
+                    if (start + 1 == end)
+                    {
+                        Draw(children[start], area, depth + 1);
+                        return;
+                    }
+                    int middle = start + 1, subtotal = children[start].Total;
+                    while (middle < end - 1 && subtotal < total / 2.0) subtotal += children[middle++].Total;
+                    double fraction = (double)subtotal / total;
+                    bool horizontal = area.Width >= area.Height;
+                    double cut = (horizontal ? area.Width : area.Height) * fraction;
+                    Split(start, middle, subtotal, new Rect(area.X, area.Y,
+                        horizontal ? cut : area.Width, horizontal ? area.Height : cut));
+                    Split(middle, end, total - subtotal, new Rect(horizontal ? area.X + cut : area.X,
+                        horizontal ? area.Y : area.Y + cut, horizontal ? area.Width - cut : area.Width,
+                        horizontal ? area.Height : area.Height - cut));
+                }
+                Split(0, children.Count, node.Total, space);
+            }
+            Draw(root, new Rect(0, 0, canvas.Width, canvas.Height), 0);
+            return canvas;
+        }
+
+        private FrameworkElement RenderSunburst(WeightedDepartment root)
+        {
+            const double ring = 110, labelWidth = 100;
+            int depth = 0;
+            void Measure(WeightedDepartment node, int level)
+            {
+                depth = Math.Max(depth, level);
+                if (node.Level.IsCollapsed || level + 1 >= visibleLevels) return;
+                foreach (var child in node.Children) Measure(child, level + 1);
+            }
+            Measure(root, 0);
+            double center = (depth + 1) * ring + 12;
+            var canvas = new Canvas { Width = center * 2, Height = center * 2 };
+            Point Polar(double radius, double angle) => new Point(center + radius * Math.Cos(angle),
+                center + radius * Math.Sin(angle));
+            void Draw(WeightedDepartment node, double start, double sweep, int level)
+            {
+                double inner = level * ring, outer = inner + ring - 2;
+                Geometry geometry;
+                if (sweep >= Math.PI * 2 - .00001)
+                    geometry = new CombinedGeometry(GeometryCombineMode.Exclude,
+                        new EllipseGeometry(new Point(center, center), outer, outer),
+                        new EllipseGeometry(new Point(center, center), inner, inner));
+                else
+                {
+                    // Trace the outer arc clockwise, then return along the inner arc.
+                    Point innerStart = Polar(inner, start);
+                    double end = start + sweep;
+                    bool largeArc = sweep > Math.PI;
+                    var wedge = new StreamGeometry();
+                    using (var context = wedge.Open())
+                    {
+                        context.BeginFigure(innerStart, true, true);
+                        context.LineTo(Polar(outer, start), true, false);
+                        context.ArcTo(Polar(outer, end), new Size(outer, outer), 0, largeArc,
+                            SweepDirection.Clockwise, true, false);
+                        context.LineTo(Polar(inner, end), true, false);
+                        context.ArcTo(innerStart, new Size(inner, inner), 0, largeArc,
+                            SweepDirection.Counterclockwise, true, false);
+                    }
+                    geometry = wedge;
+                }
+                geometry.Freeze();
+                string title = node.Caption;
+                var content = new Canvas { Width = canvas.Width, Height = canvas.Height };
+                var shape = new Path { Data = geometry, StrokeThickness = 1 };
+                var button = DepartmentButton(node.Level, title, node.Path, content);
+                button.Clip = geometry;
+                button.Style = (Style)FindResource("ChartRegionButton");
+                SetRegionFill(button, level);
+                shape.SetBinding(Shape.FillProperty, new Binding(nameof(Background)) { Source = button });
+                shape.SetBinding(Shape.StrokeProperty, new Binding(nameof(BorderBrush)) { Source = button });
+                content.Children.Add(shape);
+                double midRadius = (inner + outer) / 2;
+                if (level == 0 || sweep * midRadius >= labelWidth)
+                {
+                    Point middle = level == 0 ? new Point(center, center) : Polar(midRadius, start + sweep / 2);
+                    var label = VisualizationText(title);
+                    label.Width = labelWidth;
+                    label.MaxHeight = ring - 20;
+                    label.TextAlignment = TextAlignment.Center;
+                    label.IsHitTestVisible = false;
+                    label.Measure(new Size(label.Width, label.MaxHeight));
+                    Canvas.SetLeft(label, middle.X - labelWidth / 2);
+                    Canvas.SetTop(label, middle.Y - label.DesiredSize.Height / 2);
+                    content.Children.Add(label);
+                }
+                canvas.Children.Add(button);
+                if (node.Level.IsCollapsed || level + 1 >= visibleLevels) return;
+                double angle = start;
+                foreach (var child in node.Children)
+                {
+                    double childSweep = sweep * child.Total / node.Total;
+                    Draw(child, angle, childSweep, level + 1);
+                    angle += childSweep;
+                }
+            }
+            Draw(root, -Math.PI / 2, Math.PI * 2, 0);
+            return canvas;
+        }
+
+        private FrameworkElement HighlightVisualizationSearch(string query, ChartMatch selected)
+        {
+            FrameworkElement target = null;
+            foreach (var button in Descendants<Button>(oCanvas))
+            {
+                var level = button.Tag as Level;
+                var user = button.Tag as UserStruct;
+                if (level == null && user == null) continue;
+                bool match = DepartmentMatches(level, query) || PersonMatches(user, query);
+                bool active = selected != null && (user != null ?
+                    user == selected.User && button.CommandParameter == selected.Level :
+                    selected.User == null && level == selected.Level);
+                if (match)
+                {
+                    button.SetResourceReference(Control.BackgroundProperty,
+                        active ? "ChartSearchSelectedBrush" : "ChartSearchBrush");
+                    button.SetResourceReference(Control.ForegroundProperty, "ChartSelectedTextBrush");
+                }
+                else
+                {
+                    button.ClearValue(Control.ForegroundProperty);
+                    if (visualizationFills.TryGetValue(button, out string fill))
+                        button.SetResourceReference(Control.BackgroundProperty, fill);
+                    else button.ClearValue(Control.BackgroundProperty);
+                }
+                if (active && target == null) target = button;
+            }
+            foreach (var person in Descendants<OrgIndividual>(oCanvas))
+            {
+                var user = person.UserStructSource;
+                bool match = PersonMatches(user, query);
+                bool active = selected?.User == user;
+                var label = person.oDisplayName;
+                label.Background = !match ? null : (Brush)FindResource(active ?
+                    "ChartSearchSelectedBrush" : "ChartSearchBrush");
+                label.SetResourceReference(TextBlock.ForegroundProperty,
+                    match ? "ChartSelectedTextBrush" : "ChartTextBrush");
+                if (active) target = person;
+            }
+            return target;
+        }
+    }
+}

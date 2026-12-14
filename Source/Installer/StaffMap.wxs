@@ -1,0 +1,53 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <Package Name="Staff Map" Manufacturer="Bryan Berns" Version="$(var.ProductVersion)" Language="1033"
+           UpgradeCode="CBA52B0B-7CB7-4FC9-8D60-6C75A0FCE606" Scope="perMachine" InstallerVersion="500">
+    <MajorUpgrade Schedule="afterInstallExecute" AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of Staff Map is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="StaffMap.ico" SourceFile="$(sys.SOURCEFILEDIR)..\App\Resources\StaffMap.ico" />
+    <Property Id="ARPPRODUCTICON" Value="StaffMap.ico" />
+
+    <UI>
+      <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="3"
+               Condition="NOT Installed" />
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="3"
+               Condition="NOT Installed" />
+    </UI>
+
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="ProgramFilesFolder">
+      <Directory Id="INSTALLFOLDER" Name="Staff Map">
+        <Component Id="Application" Guid="*">
+          <File Id="StaffMap" Source="!(bindpath.Payload)\StaffMap.exe" KeyPath="yes">
+            <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="Staff Map" Advertise="yes"
+                      WorkingDirectory="INSTALLFOLDER" Icon="StaffMap.ico" />
+          </File>
+        </Component>
+        <Component Id="Configuration" Guid="*" NeverOverwrite="yes">
+          <File Id="AppConfig" Source="!(bindpath.Payload)\StaffMap.exe.config" KeyPath="yes" />
+        </Component>
+        <!-- Upgrades keep the existing configuration. Supply only missing runtime defaults. -->
+        <Component Id="RuntimeDefaults" Guid="" Condition="WIX_UPGRADE_DETECTED">
+          <util:XmlConfig Id="Runtime" File="[INSTALLFOLDER]StaffMap.exe.config" Action="create" On="install"
+                          ElementPath="/configuration" Node="element" Name="runtime" VerifyPath="runtime" Sequence="1" />
+          <util:XmlConfig Id="PublisherEvidence" File="[INSTALLFOLDER]StaffMap.exe.config" Action="create" On="install"
+                          ElementPath="/configuration/runtime" Node="document" Sequence="2"
+                          VerifyPath="generatePublisherEvidence"
+                          Value="&lt;generatePublisherEvidence enabled=&quot;false&quot;/&gt;" />
+        </Component>
+        <Component Id="OfficePresence" Guid="*">
+          <File Id="OfficeUc" Source="!(bindpath.Payload)\Microsoft.Office.Uc.dll" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="StaffMap" Title="Staff Map" Level="1">
+      <ComponentRef Id="Application" />
+      <ComponentRef Id="Configuration" />
+      <ComponentRef Id="RuntimeDefaults" />
+      <ComponentRef Id="OfficePresence" />
+    </Feature>
+  </Package>
+</Wix>

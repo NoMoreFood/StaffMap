@@ -1,0 +1,32 @@
+<Project>
+  <Import Project="Version.props" />
+  <PropertyGroup>
+    <BuildTemp>$(MSBuildThisFileDirectory)..\Build\Temp\</BuildTemp>
+    <BaseIntermediateOutputPath>$(BuildTemp)obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(BuildTemp)bin\</BaseOutputPath>
+    <RestorePackagesPath>$(BuildTemp)Packages</RestorePackagesPath>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
+    <TargetFramework>net481</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
+    <Reference Include="ReachFramework" />
+    <Reference Include="System.Configuration" />
+    <Reference Include="System.DirectoryServices" />
+    <Reference Include="System.Printing" />
+    <Reference Include="System.Windows.Controls.Ribbon" />
+    <PackageReference Include="Lync2013SDK" Version="15.0.4466.1000"
+                      GeneratePathProperty="true" ExcludeAssets="all" />
+    <Reference Include="Microsoft.Office.Uc">
+      <HintPath>$(PkgLync2013SDK)\lib\net40\Microsoft.Office.Uc.dll</HintPath>
+      <EmbedInteropTypes>false</EmbedInteropTypes>
+    </Reference>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,16 @@
+﻿<UserControl x:Class="StaffMap.OrgLevelNested"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:StaffMap" UseLayoutRounding="True"
+             HorizontalAlignment="Left" VerticalAlignment="Top">
+    <Border x:Name="oMainBorder" BorderBrush="{DynamicResource ChartBorderBrush}" BorderThickness="1"
+            CornerRadius="8" Padding="6">
+        <StackPanel>
+            <local:OrgLevelControl x:Name="OrgLevel" BorderColor="Transparent" Background="Transparent" Margin="0"/>
+            <StackPanel x:Name="oStack"/>
+            <ItemsControl x:Name="oNotes" Style="{StaticResource ContainerNotes}" Margin="13,6,13,6"
+                          FontSize="{Binding FontSize, ElementName=OrgLevel}"
+                          ContextMenu="{Binding ContextMenu, ElementName=OrgLevel}"/>
+        </StackPanel>
+    </Border>
+</UserControl>

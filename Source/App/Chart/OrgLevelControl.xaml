@@ -1,0 +1,80 @@
+﻿<UserControl x:Class="StaffMap.OrgLevelControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:StaffMap"
+             FontFamily="{DynamicResource AppFontFamily}" FontSize="12"
+             Foreground="{DynamicResource ChartTextBrush}"
+             UseLayoutRounding="True" Margin="6" Background="{DynamicResource ChartSurfaceBrush}"
+             Template="{StaticResource OrganizationCardTemplate}">
+    <Border x:Name="oMainBorder" BorderBrush="{DynamicResource ChartBorderBrush}" BorderThickness="1"
+            CornerRadius="6" Padding="8"
+            Background="{Binding Background, RelativeSource={RelativeSource AncestorType=UserControl}}">
+        <Grid x:Name="oCardGrid">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Grid x:Name="oOrgGrid" Grid.ColumnSpan="3" Margin="0,0,0,4" Style="{StaticResource ChartItem}">
+                <TextBlock x:Name="oOrgLevelLabel" Text="Container" FontWeight="SemiBold" FontSize="13"
+                           TextWrapping="Wrap" MaxWidth="320" HorizontalAlignment="Left"
+                           VerticalAlignment="Center" Margin="4"/>
+            </Grid>
+            <Button x:Name="oFocusButton" Grid.Column="3" Content="Focus" Visibility="Collapsed"
+                    Click="Focus_Click" Margin="6,0,0,0" Padding="6,2" VerticalAlignment="Center"
+                    ToolTip="Focus On This Container" AutomationProperties.Name="Focus On This Container"/>
+            <Button x:Name="oBranchButton" Grid.Column="4" Visibility="Collapsed" Click="Branch_Click"
+                    Style="{StaticResource ContactToolButton}" Margin="4,0,0,0">
+                <StackPanel Orientation="Horizontal">
+                    <Path x:Name="oBranchIcon" Style="{StaticResource ChartActionIcon}" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="oBranchLabel" Margin="6,0,0,0" VerticalAlignment="Center"
+                               Visibility="Collapsed"
+                               Foreground="{Binding Path=(TextElement.Foreground),
+                                   RelativeSource={RelativeSource AncestorType=ContentPresenter}}"/>
+                </StackPanel>
+            </Button>
+            <DockPanel x:Name="oManagers" Grid.Row="1" Grid.ColumnSpan="5" Margin="4,0,4,2">
+                <TextBlock x:Name="oLeadLabel" VerticalAlignment="Top" Margin="0,0,5,0" Visibility="Collapsed"
+                           Foreground="{DynamicResource ChartSecondaryTextBrush}"/>
+                <StackPanel x:Name="oManagerStackPanel" TextElement.FontWeight="SemiBold"/>
+            </DockPanel>
+            <TextBlock x:Name="oHeadcount" Grid.Row="2" Grid.ColumnSpan="3" Visibility="Collapsed"
+                       Margin="4,0" FontSize="11" Foreground="{DynamicResource ChartSecondaryTextBrush}"
+                       VerticalAlignment="Center" TextWrapping="Wrap"
+                       ToolTip="Unique People, Including Managers. Total Includes Nested Containers."/>
+            <StackPanel x:Name="oContactTools" Grid.Row="2" Grid.Column="3" Grid.ColumnSpan="2"
+                        Orientation="Horizontal" Visibility="{Binding Path=(local:UserStruct.ToolsVisible)}"
+                        HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Style="{StaticResource CardContactTools}">
+                <Button x:Name="oMessageButton" Click="ContactMenu_Click" Style="{StaticResource CardContactButton}"
+                        ToolTip="Chat With Available People or Direct Reports"
+                        AutomationProperties.Name="Chat With Available People or Direct Reports">
+                    <Path Style="{StaticResource ChartActionIcon}"
+                          Data="M 3,2 L 13,2 Q 15,2 15,4 L 15,10 Q 15,12 13,12 L 7,12 3,15 3,12
+                                Q 1,12 1,10 L 1,4 Q 1,2 3,2 Z M 5,6 L 11,6 M 5,9 L 9,9"/>
+                </Button>
+                <Button x:Name="oEmailButton" Click="ContactMenu_Click" Style="{StaticResource CardContactButton}"
+                        ToolTip="Email Organization" AutomationProperties.Name="Email Organization">
+                    <Path Style="{StaticResource ChartActionIcon}"
+                          Data="M 3,3 L 13,3 Q 15,3 15,5 L 15,11 Q 15,13 13,13 L 3,13
+                                Q 1,13 1,11 L 1,5 Q 1,3 3,3 Z M 1,4 L 8,9 15,4"/>
+                </Button>
+            </StackPanel>
+            <TextBlock x:Name="oReportsLabel" Grid.Row="3" Grid.ColumnSpan="5" Text="Direct Reports"
+                       Foreground="{DynamicResource ChartSecondaryTextBrush}" Margin="4,4,4,2" FontSize="11"/>
+            <StackPanel x:Name="oReportsStackPanel" Grid.Row="4" Grid.ColumnSpan="5" Margin="4,0,4,4"/>
+            <ItemsControl x:Name="oNotes" Grid.Row="6" Grid.ColumnSpan="5" Style="{StaticResource ContainerNotes}"/>
+        </Grid>
+    </Border>
+</UserControl>

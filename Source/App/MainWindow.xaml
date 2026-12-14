@@ -1,0 +1,872 @@
+﻿<RibbonWindow x:Class="StaffMap.MainWindow"
+              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:local="clr-namespace:StaffMap"
+              xmlns:sys="clr-namespace:System;assembly=mscorlib"
+              Icon="Resources/StaffMap.ico"
+              WindowState="Maximized" Width="1180" Height="780"
+              MinWidth="760" MinHeight="460" FontFamily="{DynamicResource AppFontFamily}" FontSize="13"
+              Foreground="{DynamicResource ChartTextBrush}" Background="{DynamicResource ChartSurfaceBrush}"
+              UseLayoutRounding="True"
+              PreviewKeyDown="Window_PreviewKeyDown">
+    <Window.CommandBindings>
+        <CommandBinding Command="ApplicationCommands.Undo" CanExecute="CanUndoRedo" Executed="ExecuteUndoRedo"/>
+        <CommandBinding Command="ApplicationCommands.Redo" CanExecute="CanUndoRedo" Executed="ExecuteUndoRedo"/>
+    </Window.CommandBindings>
+    <Window.Resources>
+        <TextBlock x:Key="CursorGrabbing" Cursor="Resources/Grabbing.cur"/>
+        <TextBlock x:Key="CursorGrab" Cursor="Resources/Grab.cur"/>
+        <local:FontGlyphExtension x:Key="TreeIcon" Glyph="&#xF003;"/>
+        <local:FontGlyphExtension x:Key="UndoIcon" Glyph="&#xE7A7;"/>
+        <local:FontGlyphExtension x:Key="RefreshIcon" Glyph="&#xE72C;"/>
+        <local:FontGlyphExtension x:Key="ImportIcon" Glyph="&#xE8B5;"/>
+        <local:FontGlyphExtension x:Key="DetailsIcon" Glyph="&#xE779;"/>
+        <local:FontGlyphExtension x:Key="NewIcon" Glyph="&#xE710;"/>
+        <local:FontGlyphExtension x:Key="SaveIcon" Glyph="&#xE74E;"/>
+        <local:FontGlyphExtension x:Key="ExportIcon" Glyph="&#xE898;"/>
+        <local:FontGlyphExtension x:Key="PrintIcon" Glyph="&#xE749;"/>
+        <local:FontGlyphExtension x:Key="EditIcon" Glyph="&#xE70F;"/>
+        <local:FontGlyphExtension x:Key="DeleteIcon" Glyph="&#xE74D;"/>
+        <Style x:Key="InformationToggle" TargetType="RibbonCheckBox" BasedOn="{StaticResource {x:Type RibbonCheckBox}}">
+            <EventSetter Event="Checked" Handler="DisplayOption_Changed"/>
+            <EventSetter Event="Unchecked" Handler="DisplayOption_Changed"/>
+        </Style>
+        <RibbonGroupSizeDefinitionBaseCollection x:Key="ThreeRowGroup">
+            <RibbonGroupSizeDefinition>
+                <RibbonControlSizeDefinition ImageSize="Small" IsLabelVisible="True"/>
+                <RibbonControlSizeDefinition ImageSize="Small" IsLabelVisible="True"/>
+                <RibbonControlSizeDefinition ImageSize="Small" IsLabelVisible="True"/>
+            </RibbonGroupSizeDefinition>
+            <RibbonGroupSizeDefinition IsCollapsed="True"/>
+        </RibbonGroupSizeDefinitionBaseCollection>
+        <RibbonGroupSizeDefinitionBaseCollection x:Key="TextOnlyGroup">
+            <RibbonGroupSizeDefinition>
+                <RibbonControlSizeDefinition ImageSize="Collapsed" IsLabelVisible="True"/>
+                <RibbonControlSizeDefinition ImageSize="Collapsed" IsLabelVisible="True"/>
+                <RibbonControlSizeDefinition ImageSize="Collapsed" IsLabelVisible="True"/>
+            </RibbonGroupSizeDefinition>
+            <RibbonGroupSizeDefinition IsCollapsed="True"/>
+        </RibbonGroupSizeDefinitionBaseCollection>
+        <DataTemplate x:Key="ToolbarButtonContent">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}"
+                           FontFamily="Segoe MDL2 Assets" FontSize="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                <AccessText Text="{Binding}" VerticalAlignment="Center"/>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="AnnotationLegend">
+            <Border BorderBrush="{DynamicResource ChartBorderBrush}" BorderThickness="1" CornerRadius="6"
+                    Background="{DynamicResource ChartSurfaceBrush}" Padding="12" MaxWidth="480"
+                    TextElement.FontSize="12" AutomationProperties.Name="Legend">
+                <StackPanel Grid.IsSharedSizeScope="True">
+                    <TextBlock Text="Legend" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <ItemsControl ItemsSource="{Binding}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="Annotation"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Key}" FontWeight="SemiBold" TextWrapping="Wrap"
+                                               MinWidth="32" MaxWidth="120" Margin="0,0,12,0"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Ribbon x:Name="oRibbon" Grid.Row="0" ShowQuickAccessToolBarOnTop="False" SelectedIndex="0"
+                FontFamily="{DynamicResource AppFontFamily}" FontSize="13"
+                Background="{DynamicResource ChartSurfaceBrush}" BorderBrush="{DynamicResource ChartBorderBrush}"
+                Foreground="{DynamicResource ChartTextBrush}" MouseOverBackground="{DynamicResource ChartHoverBrush}"
+                CheckedBackground="{DynamicResource ChartSelectedBrush}"
+                CheckedBorderBrush="{DynamicResource ChartAccentBrush}"
+                MouseOverBorderBrush="{DynamicResource ChartBorderBrush}"
+                PressedBackground="{DynamicResource ChartSelectedBrush}"
+                PressedBorderBrush="{DynamicResource ChartAccentBrush}"
+                FocusedBackground="{DynamicResource ChartHoverBrush}"
+                FocusedBorderBrush="{DynamicResource ChartAccentBrush}">
+            <Ribbon.Resources>
+                <Style TargetType="RibbonGroup" BasedOn="{StaticResource {x:Type RibbonGroup}}">
+                    <Setter Property="Margin" Value="4,0"/>
+                </Style>
+                <Style TargetType="RibbonToggleButton">
+                    <Setter Property="MinWidth" Value="68"/>
+                    <Setter Property="Margin" Value="2,0"/>
+                </Style>
+                <Style TargetType="RibbonButton">
+                    <Setter Property="Margin" Value="2,1"/>
+                </Style>
+                <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+                    <Setter Property="MinHeight" Value="22"/>
+                    <Setter Property="Margin" Value="2,0"/>
+                </Style>
+            </Ribbon.Resources>
+            <Ribbon.TitleTemplate>
+                <DataTemplate>
+                    <TextBlock Text="{Binding}" Foreground="{DynamicResource ChartTextBrush}"
+                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                </DataTemplate>
+            </Ribbon.TitleTemplate>
+            <Ribbon.ApplicationMenu>
+                <RibbonApplicationMenu Label="File" KeyTip="F"
+                                       ToolTipTitle="File" AutomationProperties.Name="File">
+                    <RibbonApplicationMenu.Resources>
+                        <Style TargetType="RibbonSeparator">
+                            <Setter Property="Margin" Value="10,4"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="RibbonSeparator">
+                                        <Border Height="1" Background="{DynamicResource ChartBorderBrush}"/>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </RibbonApplicationMenu.Resources>
+                    <RibbonApplicationMenuItem x:Name="oNewProjectMenu" Header="New"
+                                               ImageSource="{StaticResource NewIcon}" KeyTip="N"
+                                               InputGestureText="Ctrl+N" Click="NewProject_Click"/>
+                    <RibbonApplicationMenuItem x:Name="oOpenProjectMenu" Header="Open..."
+                                               ImageSource="{local:FontGlyph &#xE8B7;}" KeyTip="O"
+                                               InputGestureText="Ctrl+O" Click="OpenProject_Click"/>
+                    <RibbonApplicationMenuItem x:Name="oSaveProjectMenu" Header="Save"
+                                               ImageSource="{StaticResource SaveIcon}" KeyTip="S"
+                                               InputGestureText="Ctrl+S" IsEnabled="False" Click="SaveProject_Click"/>
+                    <RibbonApplicationMenuItem x:Name="oSaveProjectAsMenu" Header="Save As..."
+                                               ImageSource="{local:FontGlyph &#xE792;}" KeyTip="A"
+                                               InputGestureText="Ctrl+Shift+S" IsEnabled="False"
+                                               Click="SaveProject_Click"/>
+                    <RibbonSeparator/>
+                    <RibbonApplicationMenuItem Header="Import From AD..." ImageSource="{StaticResource ImportIcon}"
+                                               KeyTip="I" Click="ImportProject_Click"/>
+                    <RibbonApplicationMenuItem Header="Import CSV..." ImageSource="{StaticResource ImportIcon}"
+                                               Click="ImportCsv_Click"
+                                               ToolTip="Open CSV As A New Project. Export CSV For A Template; Relationship IDs Use Semicolons."/>
+                    <RibbonApplicationMenuItem x:Name="oExportCsvMenu" Header="Export CSV..."
+                                               ImageSource="{StaticResource ExportIcon}" IsEnabled="False"
+                                               Click="ExportCsv_Click"/>
+                    <RibbonApplicationMenuItem x:Name="oCompareMenu" Header="Compare With Project..."
+                                               ImageSource="{local:FontGlyph &#xE89A;}" IsEnabled="False"
+                                               Click="CompareProject_Click"/>
+                    <RibbonApplicationMenuItem x:Name="oRefreshDirectoryMenu" Header="Review AD Updates..."
+                                               ImageSource="{StaticResource RefreshIcon}"
+                                               IsEnabled="False" KeyTip="U" Click="RefreshDirectory_Click"/>
+                    <RibbonApplicationMenuItem x:Name="oDirectorySettings" Header="Attribute Map..."
+                                               ImageSource="{local:FontGlyph &#xE713;}" KeyTip="D"
+                                               Click="DirectorySettings_Click"/>
+                    <RibbonApplicationMenuItem x:Name="oRecoverProjectMenu" Header="Recover..."
+                                               ImageSource="{StaticResource UndoIcon}" KeyTip="R"
+                                               IsEnabled="False" Click="OpenProject_Click"/>
+                    <RibbonSeparator Visibility="{Binding Visibility, ElementName=oPrintMenu}"/>
+                    <RibbonApplicationMenuItem x:Name="oPrintMenu" Header="Print On One Page"
+                                               ImageSource="{StaticResource PrintIcon}" KeyTip="P"
+                                               Visibility="Collapsed" Click="Print_Click"/>
+                    <RibbonApplicationMenuItem Header="Print Across Pages..." ImageSource="{StaticResource PrintIcon}"
+                                               Click="PrintPages_Click"
+                                               Visibility="{Binding Visibility, ElementName=oPrintMenu}"/>
+                    <RibbonApplicationMenuItem Header="Save Vector (XPS)..." ImageSource="{StaticResource ExportIcon}"
+                                               Click="ExportVector_Click"
+                                               Visibility="{Binding Visibility, ElementName=oPrintMenu}"/>
+                    <RibbonApplicationMenuItem x:Name="oCopyImageMenu" Header="Copy Chart"
+                                               ImageSource="{local:FontGlyph &#xE8C8;}" KeyTip="C"
+                                               Visibility="Collapsed" Click="ExportImage_Click"/>
+                    <RibbonApplicationMenuItem x:Name="oSaveImageMenu" Header="Save As PNG"
+                                               ImageSource="{local:FontGlyph &#xE8B9;}" KeyTip="G"
+                                               Visibility="Collapsed" Click="ExportImage_Click"/>
+                </RibbonApplicationMenu>
+            </Ribbon.ApplicationMenu>
+            <RibbonTab Header="Home" KeyTip="H">
+                <RibbonGroup Header="Edit" LargeImageSource="{StaticResource UndoIcon}">
+                    <RibbonButton x:Name="oUndo" Label="Undo" IsEnabled="False" Click="Undo_Click"
+                                  SmallImageSource="{StaticResource UndoIcon}"
+                                  ToolTipTitle="Undo (Ctrl+Z)" KeyTip="Z"/>
+                    <RibbonButton x:Name="oRedo" Label="Redo" IsEnabled="False" Click="Undo_Click"
+                                  SmallImageSource="{local:FontGlyph &#xE7A6;}"
+                                  ToolTipTitle="Redo (Ctrl+Y)" KeyTip="Y"/>
+                </RibbonGroup>
+                <RibbonGroup x:Name="oLayoutStyleGroup" Header="Layout" LargeImageSource="{StaticResource TreeIcon}">
+                    <RibbonGroup.Resources>
+                        <Style TargetType="RibbonTwoLineText">
+                            <Setter Property="Padding" Value="4,0,0,0"/>
+                        </Style>
+                    </RibbonGroup.Resources>
+                    <RibbonToggleButton x:Name="oLayoutTreeVertical" Label="Tree" ToolTipTitle="Vertical Tree"
+                                        Tag="VerticalTree" IsChecked="True"
+                                        LargeImageSource="{StaticResource TreeIcon}"
+                                        Checked="Layout_Selected" Unchecked="Layout_Selected"/>
+                    <RibbonToggleButton x:Name="oLayoutColumns" Label="Rosters" Tag="DepartmentColumns"
+                                        ToolTipTitle="Team Rosters" LargeImageSource="{local:FontGlyph &#xE8A9;}"
+                                        ToolTipDescription="Stack teams by department with two columns of employees."
+                                        Checked="Layout_Selected" Unchecked="Layout_Selected"/>
+                    <RibbonToggleButton x:Name="oLayoutOverview" Label="Overview" Tag="TeamOverview"
+                                        ToolTipTitle="Team Overview" LargeImageSource="{local:FontGlyph &#xE902;}"
+                                        ToolTipDescription="Select Focus or a team count to see employees."
+                                        Checked="Layout_Selected" Unchecked="Layout_Selected"/>
+                    <RibbonCheckBox x:Name="oAutoLayout" Label="Auto" Tag="Automatic" IsChecked="True"
+                                    Checked="Layout_Selected" ToolTipTitle="Automatic Layout"
+                                    ToolTipDescription="Choose Tree, Rosters or Overview when opening a chart."/>
+                    <RibbonToggleButton x:Name="oLayoutVerticalCondensed" Label="Vertical"
+                                        Tag="VerticalCondensed"
+                                        ToolTipTitle="Compact Vertical"
+                                        SmallImageSource="{local:FontGlyph &#xE8FD;}"
+                                        Checked="Layout_Selected" Unchecked="Layout_Selected"/>
+                    <RibbonToggleButton x:Name="oLayoutHorizontalCondensed" Label="Horizontal"
+                                        Tag="HorizontalCondensed"
+                                        ToolTipTitle="Compact Horizontal"
+                                        SmallImageSource="{local:FontGlyph &#xF0E2;}"
+                                        Checked="Layout_Selected" Unchecked="Layout_Selected"/>
+                    <RibbonMenuButton x:Name="oMoreLayouts" Label="More Views"
+                                      SmallImageSource="{local:FontGlyph &#xE712;}"
+                                      ToolTipTitle="More Organization Views" KeyTip="V">
+                        <RibbonMenuButton.Resources>
+                            <Style TargetType="RibbonMenuItem">
+                                <Setter Property="IsCheckable" Value="True"/>
+                                <EventSetter Event="Click" Handler="Layout_Selected"/>
+                            </Style>
+                        </RibbonMenuButton.Resources>
+                        <RibbonMenuItem Header="Person Focus" Tag="PersonFocus"/>
+                        <RibbonMenuItem Header="Expandable Outline" Tag="Outline"/>
+                        <RibbonMenuItem Header="Left-to-Right Tree" Tag="HorizontalTree"/>
+                        <RibbonMenuItem Header="Tree With Paired Leaves" Tag="PairedLeafTree"
+                                        ToolTip="Place leaf containers in two equal-width columns."/>
+                        <RibbonMenuItem Header="Treemap" Tag="Treemap"/>
+                        <RibbonMenuItem Header="Matrix / Heatmap" Tag="Matrix"/>
+                        <RibbonMenuItem Header="Relationship Network" Tag="RelationshipNetwork"/>
+                        <RibbonMenuItem Header="Radial Tree" Tag="RadialTree"/>
+                        <RibbonMenuItem Header="Sunburst" Tag="Sunburst"/>
+                    </RibbonMenuButton>
+                </RibbonGroup>
+                <RibbonGroup Header="Organizations" LargeImageSource="{StaticResource TreeIcon}">
+                    <RibbonGroup.Resources>
+                        <Style TargetType="RibbonButton">
+                            <Setter Property="Margin" Value="2,0"/>
+                        </Style>
+                        <Style TargetType="RibbonTwoLineText">
+                            <Setter Property="Padding" Value="5,0,0,0"/>
+                        </Style>
+                    </RibbonGroup.Resources>
+                    <RibbonButton Label="New Organization" SmallImageSource="{StaticResource NewIcon}"
+                                  Click="NewProject_Click" ToolTipTitle="New Organization (Ctrl+N)"/>
+                    <RibbonButton x:Name="oRefresh" Label="Import From AD"
+                                  SmallImageSource="{StaticResource ImportIcon}" Click="ImportProject_Click"
+                                  ToolTipTitle="Import Organizations From Active Directory"/>
+                    <RibbonMenuButton x:Name="oRefreshData" Label="Refresh From AD" Visibility="Collapsed"
+                                      SmallImageSource="{StaticResource RefreshIcon}">
+                        <RibbonMenuItem x:Name="oRefreshAllGroups" Header="Refresh All Groups..."
+                                        Click="RefreshDirectory_Click"/>
+                        <RibbonMenuItem x:Name="oRefreshAllUsers" Header="Refresh All Users..."
+                                        Click="RefreshDirectory_Click"/>
+                    </RibbonMenuButton>
+                </RibbonGroup>
+                <RibbonGroup x:Name="oInformationGroup" Header="Information"
+                             LargeImageSource="{StaticResource DetailsIcon}"
+                             GroupSizeDefinitions="{StaticResource TextOnlyGroup}">
+                    <RibbonGroup.Resources>
+                        <Style TargetType="RibbonCheckBox" BasedOn="{StaticResource InformationToggle}"/>
+                    </RibbonGroup.Resources>
+                    <RibbonCheckBox x:Name="oShowTelephone" Label="Telephone"/>
+                    <RibbonCheckBox x:Name="oShowPresence" Label="Presence" IsChecked="True"/>
+                    <RibbonCheckBox x:Name="oShowAwayDuration" Label="Away Duration"
+                                    ToolTipDescription="Count time away locally if Office omits the start time."/>
+                    <RibbonCheckBox x:Name="oShowTools" Label="Contact Tools" IsChecked="True"
+                                    ToolTipDescription="Show chat and email actions on hover or keyboard focus."/>
+                    <RibbonCheckBox x:Name="oShowSite" Label="Site"/>
+                    <RibbonCheckBox x:Name="oShowLocation" Label="Office"/>
+                    <RibbonCheckBox x:Name="oShowTitle" Label="Job Title"/>
+                    <RibbonCheckBox x:Name="oShowEmployeeNumber" Label="Employee Number"/>
+                </RibbonGroup>
+                <RibbonGroup x:Name="oMetricsGroup" Header="Metrics" Visibility="Collapsed"
+                             LargeImageSource="{local:FontGlyph &#xE9D2;}">
+                    <RibbonCheckBox x:Name="oShowMetrics" Label="Workforce"
+                                    Checked="ShowMetrics_Changed" Unchecked="ShowMetrics_Changed"/>
+                </RibbonGroup>
+                <RibbonGroup Header="Appearance" LargeImageSource="{local:FontGlyph &#xE790;}"
+                             GroupSizeDefinitions="{StaticResource TextOnlyGroup}">
+                    <ComboBox x:Name="oThemeSelection" Width="176" SelectedIndex="0" SelectedValuePath="Tag"
+                              IsEditable="False" SelectionChanged="Theme_SelectionChanged"
+                              AutomationProperties.Name="Theme" ToolTip="Theme">
+                        <ComboBoxItem Content="Windows Default" Tag="System"/>
+                        <ComboBoxItem Content="Light" Tag="Light"/>
+                        <ComboBoxItem Content="Dark" Tag="Dark"/>
+                    </ComboBox>
+                    <!-- Keep font names readable when a symbol font is selected. -->
+                    <ComboBox x:Name="oFontSelection" Width="176" IsEditable="False" FontFamily="Segoe UI"
+                              DisplayMemberPath="Source" SelectedValuePath="Source" MaxDropDownHeight="320"
+                              SelectionChanged="Font_SelectionChanged"
+                              AutomationProperties.Name="Font" ToolTip="Font"/>
+                    <RibbonCheckBox x:Name="oShowLegend" Label="Legend" IsChecked="True"
+                                    Checked="DisplayOption_Changed" Unchecked="DisplayOption_Changed"/>
+                </RibbonGroup>
+            </RibbonTab>
+            <RibbonTab x:Name="oViewTab" Header="View" KeyTip="V" Visibility="Collapsed">
+                <RibbonGroup Header="Filters" LargeImageSource="{local:FontGlyph &#xE71C;}"
+                             GroupSizeDefinitions="{StaticResource ThreeRowGroup}" Grid.IsSharedSizeScope="True">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="FilterLabel"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Label x:Name="oFilterCompanyLabel" Content="Company" MinWidth="76"
+                               Target="{Binding ElementName=oFilterCompany}"/>
+                        <ComboBox x:Name="oFilterCompany" Grid.Column="1" Width="170" IsEditable="False" MaxDropDownHeight="300"
+                                  DisplayMemberPath="Value" SelectionChanged="Filter_Changed"
+                                  AutomationProperties.Name="Company Filter"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="FilterLabel"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Label x:Name="oFilterSiteLabel" Content="Site" MinWidth="76"
+                               Target="{Binding ElementName=oFilterSite}"/>
+                        <ComboBox x:Name="oFilterSite" Grid.Column="1" Width="170" IsEditable="False" MaxDropDownHeight="300"
+                                  DisplayMemberPath="Value" SelectionChanged="Filter_Changed"
+                                  AutomationProperties.Name="Site Filter"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="FilterLabel"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Label x:Name="oFilterOccupancyLabel" Content="Positions" MinWidth="76"
+                               Target="{Binding ElementName=oFilterOccupancy}"/>
+                        <ComboBox x:Name="oFilterOccupancy" Grid.Column="1" Width="170" IsEditable="False" SelectedIndex="0"
+                                  SelectionChanged="Filter_Changed" AutomationProperties.Name="Position Filter">
+                            <ComboBoxItem Content="All Positions"/>
+                            <ComboBoxItem Content="Filled Positions"/>
+                            <ComboBoxItem Content="Vacancies"/>
+                        </ComboBox>
+                    </Grid>
+                </RibbonGroup>
+                <RibbonGroup Header="Display" LargeImageSource="{local:FontGlyph &#xE7F4;}"
+                             GroupSizeDefinitions="{StaticResource ThreeRowGroup}">
+                    <RibbonButton Label="Clear Filters" SmallImageSource="{local:FontGlyph &#xE894;}"
+                                  Click="ClearFilters_Click"/>
+                    <RibbonCheckBox x:Name="oShowDottedLines" Label="Dotted Lines"
+                                    SmallImageSource="{local:FontGlyph &#xE71B;}" IsChecked="True"
+                                    Checked="DottedLines_Changed" Unchecked="DottedLines_Changed"/>
+                    <StackPanel x:Name="oTreeSpacingRow" Orientation="Horizontal">
+                        <Label Content="Horizontal Spacing" Target="{Binding ElementName=oTreeSpacing}"/>
+                        <ComboBox x:Name="oTreeSpacing" MinWidth="56" IsEditable="False" SelectedIndex="1"
+                                  AutomationProperties.Name="Horizontal Spacing" SelectionChanged="DisplayOption_Changed"
+                                  ToolTip="Base horizontal gap between tree cards in device-independent pixels.">
+                            <sys:Int32>4</sys:Int32>
+                            <sys:Int32>8</sys:Int32>
+                            <sys:Int32>16</sys:Int32>
+                            <sys:Int32>24</sys:Int32>
+                            <sys:Int32>40</sys:Int32>
+                        </ComboBox>
+                    </StackPanel>
+                </RibbonGroup>
+                <RibbonGroup Header="Saved Views" LargeImageSource="{local:FontGlyph &#xE8B7;}"
+                             GroupSizeDefinitions="{StaticResource ThreeRowGroup}">
+                    <ComboBox x:Name="oSavedViews" Width="190" IsEditable="False" DisplayMemberPath="Name"
+                              MaxDropDownHeight="300" SelectionChanged="ViewSelection_Changed"
+                              AutomationProperties.Name="Saved Views"/>
+                    <RibbonButton x:Name="oApplyView" Label="Apply View" SmallImageSource="{local:FontGlyph &#xE890;}"
+                                  Click="ApplyView_Click" IsEnabled="False"/>
+                    <RibbonButton x:Name="oDeleteView" Label="Delete View"
+                                  SmallImageSource="{StaticResource DeleteIcon}" Click="DeleteView_Click"
+                                  IsEnabled="False"/>
+                </RibbonGroup>
+                <RibbonGroup Header="Save Current View" LargeImageSource="{StaticResource SaveIcon}"
+                             GroupSizeDefinitions="{StaticResource ThreeRowGroup}">
+                    <TextBox x:Name="oViewName" Width="180" MaxLength="80" Padding="4,2"
+                             AutomationProperties.Name="View Name" ToolTip="Name For The Current View"/>
+                    <RibbonButton Label="Save View" SmallImageSource="{StaticResource SaveIcon}"
+                                  Click="SaveView_Click"/>
+                </RibbonGroup>
+            </RibbonTab>
+            <RibbonTab x:Name="oBuildTab" Header="Build" KeyTip="B" Visibility="Collapsed">
+                <RibbonGroup Header="Selection" LargeImageSource="{StaticResource DetailsIcon}"
+                             GroupSizeDefinitions="{StaticResource ThreeRowGroup}" Grid.IsSharedSizeScope="True">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="SelectionLabel"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Content="Container" Target="{Binding ElementName=oBuildDepartment}" MinWidth="82"/>
+                        <ComboBox x:Name="oBuildDepartment" Grid.Column="1" Width="240" IsEditable="False"
+                                  MaxDropDownHeight="320" DisplayMemberPath="Value" SelectedValuePath="Key"
+                                  SelectionChanged="BuildDepartment_SelectionChanged"
+                                  AutomationProperties.Name="Build Container"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="SelectionLabel"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Content="Position" Target="{Binding ElementName=oBuildPosition}" MinWidth="82"/>
+                        <ComboBox x:Name="oBuildPosition" Grid.Column="1" Width="240"
+                                  IsEditable="False" MaxDropDownHeight="320"
+                                  TextSearch.TextPath="NameText" SelectedValuePath="Id"
+                                  ItemTemplate="{StaticResource PositionNameTemplate}"
+                                  SelectionChanged="BuildPosition_SelectionChanged"
+                                  AutomationProperties.Name="Build Position"/>
+                    </Grid>
+                </RibbonGroup>
+                <RibbonGroup Header="Containers" LargeImageSource="{StaticResource TreeIcon}"
+                             GroupSizeDefinitions="{StaticResource ThreeRowGroup}">
+                    <RibbonButton x:Name="oAddDepartment" Label="Add Container"
+                                  SmallImageSource="{StaticResource NewIcon}" Click="Authoring_Click" KeyTip="D"/>
+                    <RibbonButton x:Name="oEditDepartment" Label="Edit Container"
+                                  SmallImageSource="{StaticResource EditIcon}" Click="Authoring_Click" KeyTip="E"/>
+                    <RibbonButton x:Name="oRemoveDepartment" Label="Remove Container"
+                                  SmallImageSource="{StaticResource DeleteIcon}" Click="Authoring_Click"/>
+                </RibbonGroup>
+                <RibbonGroup Header="Add Positions" LargeImageSource="{local:FontGlyph &#xE8FA;}"
+                             GroupSizeDefinitions="{StaticResource ThreeRowGroup}">
+                    <RibbonButton x:Name="oAddPerson" Label="Add Person" SmallImageSource="{local:FontGlyph &#xE8FA;}"
+                                  Click="Authoring_Click" KeyTip="P"/>
+                    <RibbonButton x:Name="oAddVacancy" Label="Add Vacancy"
+                                  SmallImageSource="{local:FontGlyph &#xE77B;}" Click="Authoring_Click" KeyTip="V"/>
+                </RibbonGroup>
+                <RibbonGroup x:Name="oEditPositionsGroup" Header="Edit Positions"
+                             LargeImageSource="{StaticResource EditIcon}"
+                             GroupSizeDefinitions="{StaticResource ThreeRowGroup}">
+                    <RibbonButton x:Name="oEditPosition" Label="Edit Position"
+                                  SmallImageSource="{StaticResource EditIcon}" Click="Authoring_Click"/>
+                    <RibbonButton x:Name="oRemovePosition" Label="Remove Position"
+                                  SmallImageSource="{StaticResource DeleteIcon}" Click="Authoring_Click"/>
+                </RibbonGroup>
+                <RibbonGroup x:Name="oRefreshSelectionGroup" Header="Active Directory" Visibility="Collapsed"
+                             LargeImageSource="{StaticResource RefreshIcon}"
+                             GroupSizeDefinitions="{StaticResource ThreeRowGroup}">
+                    <RibbonButton x:Name="oRefreshGroup" Label="Refresh Group..." Click="Authoring_Click"
+                                  SmallImageSource="{StaticResource RefreshIcon}" Visibility="Collapsed"
+                                  ToolTipTitle="Review the Selected Group's Details and Membership"/>
+                    <RibbonButton x:Name="oRefreshUser" Label="Refresh User..." Click="Authoring_Click"
+                                  SmallImageSource="{StaticResource RefreshIcon}" Visibility="Collapsed"
+                                  ToolTipTitle="Review the Selected User's Directory Details"/>
+                </RibbonGroup>
+            </RibbonTab>
+        </Ribbon>
+        <Border Grid.Row="1" Background="{DynamicResource ChartSurfaceBrush}"
+                BorderBrush="{DynamicResource ChartBorderBrush}"
+                BorderThickness="0,0,0,1" Padding="16,8">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Visibility, ElementName=oStartScreen}" Value="Visible">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <StackPanel>
+                <WrapPanel x:Name="oChartTools" IsEnabled="False">
+                    <WrapPanel.Resources>
+                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                            <Setter Property="MinHeight" Value="30"/>
+                            <Setter Property="Padding" Value="10,4"/>
+                        </Style>
+                        <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+                            <Setter Property="MinHeight" Value="30"/>
+                        </Style>
+                    </WrapPanel.Resources>
+                    <StackPanel Orientation="Horizontal" Margin="0,2,20,2">
+                        <Label Content="F_ind" Target="{Binding ElementName=oSearch}" Padding="0,0,8,0"
+                               VerticalAlignment="Center"/>
+                        <Border Width="212" MinHeight="30" CornerRadius="3" BorderThickness="1"
+                                Background="{DynamicResource ChartSurfaceBrush}">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource ChartBorderBrush}"/>
+                                    <Style.Triggers>
+                                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource ChartAccentBrush}"/>
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <DockPanel>
+                                <Button x:Name="oClearSearch" DockPanel.Dock="Right" Width="26" Margin="1"
+                                        MinHeight="0" Padding="0" Background="Transparent" BorderThickness="0"
+                                        Visibility="Collapsed" Click="ClearSearch_Click" ToolTip="Clear Search"
+                                        AutomationProperties.Name="Clear Search">
+                                    <TextBlock Text="&#xE894;" FontFamily="Segoe MDL2 Assets" FontSize="12"/>
+                                </Button>
+                                <TextBox x:Name="oSearch" MaxLength="256" Padding="6,3" BorderThickness="0"
+                                         VerticalContentAlignment="Center" TextChanged="Search_TextChanged"
+                                         ToolTip="Find People, Containers, Or Job Titles (Ctrl+F)"
+                                         AutomationProperties.Name="Search Chart"/>
+                            </DockPanel>
+                        </Border>
+                        <Button x:Name="oSearchPrevious" Width="30" Padding="0" Margin="6,0,2,0"
+                                IsEnabled="False" Click="SearchPrevious_Click" ToolTip="Previous Match (Shift+F3)"
+                                AutomationProperties.Name="Previous Match">
+                            <TextBlock Text="&#xE76B;" FontFamily="Segoe MDL2 Assets" FontSize="14"/>
+                        </Button>
+                        <Button x:Name="oSearchNext" Width="30" Padding="0"
+                                IsEnabled="False" Click="SearchNext_Click" ToolTip="Next Match (F3)"
+                                AutomationProperties.Name="Next Match">
+                            <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="14"/>
+                        </Button>
+                        <TextBlock x:Name="oSearchStatus" Visibility="Collapsed" Margin="8,0,0,0"
+                                   Foreground="{DynamicResource ChartSecondaryTextBrush}"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <StackPanel x:Name="oHierarchyTools" Orientation="Horizontal" Margin="0,2,0,2">
+                        <Button x:Name="oExpandAll" Tag="&#xE74B;"
+                                ContentTemplate="{StaticResource ToolbarButtonContent}" Content="Expand All"
+                                Click="ExpandAll_Click"/>
+                        <Button x:Name="oCollapseAll" Tag="&#xE74A;"
+                                ContentTemplate="{StaticResource ToolbarButtonContent}" Content="Collapse All"
+                                Click="CollapseAll_Click"
+                                Margin="6,0"/>
+                        <ComboBox x:Name="oVisibleLevels" MinWidth="112" IsEditable="False"
+                                  SelectionChanged="VisibleLevels_SelectionChanged" ToolTip="Visible Levels"
+                                  AutomationProperties.Name="Visible Levels"/>
+                    </StackPanel>
+                    <StackPanel x:Name="oPersonTools" Orientation="Horizontal" Visibility="Collapsed" Margin="0,2,0,2">
+                        <Label Content="_Person" Target="{Binding ElementName=oFocusPerson}"
+                               VerticalAlignment="Center"/>
+                        <ComboBox x:Name="oFocusPerson" Width="250" IsEditable="False" MaxDropDownHeight="300"
+                                  TextSearch.TextPath="NameText" SelectionChanged="FocusPerson_Changed"
+                                  ItemTemplate="{StaticResource PositionNameTemplate}"
+                                  AutomationProperties.Name="Person In Focus"/>
+                    </StackPanel>
+                </WrapPanel>
+                <WrapPanel x:Name="oBreadcrumbs" Visibility="Collapsed" Margin="0,8,0,0"
+                           AutomationProperties.Name="Container Navigation"/>
+            </StackPanel>
+        </Border>
+        <Grid Grid.Row="2" Background="{DynamicResource ChartCanvasBrush}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <ScrollViewer x:Name="oScrollViewer" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                          Background="Transparent" BorderThickness="0" Padding="16"
+                          PreviewMouseMove="oScrollViewer_PreviewMouseMove"
+                          PreviewMouseLeftButtonDown="oScrollViewer_PreviewMouseLeftButtonDown"
+                          PreviewMouseLeftButtonUp="oScrollViewer_PreviewMouseLeftButtonUp"
+                          LostMouseCapture="oScrollViewer_LostMouseCapture"
+                          ScrollChanged="oScrollViewer_PreviewScrollChanged"
+                          PreviewMouseWheel="oScrollViewer_PreviewMouseWheel">
+                <Canvas x:Name="oCanvas" ClipToBounds="False">
+                    <Canvas.LayoutTransform>
+                        <ScaleTransform ScaleX="{Binding Value, ElementName=oSlider}"
+                                        ScaleY="{Binding Value, ElementName=oSlider}"/>
+                    </Canvas.LayoutTransform>
+                </Canvas>
+            </ScrollViewer>
+            <ScrollViewer x:Name="oStartScreen" HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Auto" HorizontalContentAlignment="Stretch">
+                <StackPanel MaxWidth="760" Margin="24" VerticalAlignment="Center">
+                    <Border CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource ChartBorderBrush}"
+                            Background="{DynamicResource ChartSurfaceBrush}">
+                        <StackPanel>
+                            <Border Background="{DynamicResource ChartSelectedBrush}" CornerRadius="9,9,0,0"
+                                    Padding="26,18">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center"
+                                                TextElement.Foreground="{DynamicResource ChartSelectedTextBrush}">
+                                        <TextBlock Text="Staff Map" FontSize="34" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="oDirectoryStatus" Text="Looking for groups in Active Directory…"
+                                                   FontSize="16" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                   AutomationProperties.LiveSetting="Polite"/>
+                                    </StackPanel>
+                                    <Viewbox Grid.Column="1" Width="180" Margin="18,0,0,0" IsHitTestVisible="False">
+                                        <Canvas Width="180" Height="82">
+                                            <Path Data="M90,26 V42 M40,55 V42 H140 V55" StrokeThickness="2"
+                                                  Stroke="{DynamicResource ChartSelectedTextBrush}"/>
+                                            <Rectangle Canvas.Left="56" Canvas.Top="1" Width="68" Height="27"
+                                                       RadiusX="5" RadiusY="5"
+                                                       Fill="{DynamicResource ChartAccentBrush}"/>
+                                            <Ellipse Canvas.Left="65" Canvas.Top="9" Width="10" Height="10"
+                                                     Fill="{DynamicResource ChartSurfaceBrush}"/>
+                                            <Path Data="M81,11 H112 M81,17 H100" StrokeThickness="2"
+                                                  Stroke="{DynamicResource ChartSurfaceBrush}"/>
+                                            <Path Fill="{DynamicResource ChartSurfaceBrush}"
+                                                  Stroke="{DynamicResource ChartAccentBrush}" StrokeThickness="1.5">
+                                                <Path.Data>
+                                                    <GeometryGroup>
+                                                        <RectangleGeometry Rect="4,54,72,26" RadiusX="5" RadiusY="5"/>
+                                                        <RectangleGeometry Rect="104,54,72,26"
+                                                                           RadiusX="5" RadiusY="5"/>
+                                                    </GeometryGroup>
+                                                </Path.Data>
+                                            </Path>
+                                            <Path Fill="{DynamicResource ChartAccentBrush}">
+                                                <Path.Data>
+                                                    <GeometryGroup>
+                                                        <EllipseGeometry Center="18,67" RadiusX="5" RadiusY="5"/>
+                                                        <EllipseGeometry Center="118,67" RadiusX="5" RadiusY="5"/>
+                                                    </GeometryGroup>
+                                                </Path.Data>
+                                            </Path>
+                                            <Path Data="M29,64 H62 M29,70 H49 M129,64 H162 M129,70 H149"
+                                                  Stroke="{DynamicResource ChartSecondaryTextBrush}"
+                                                  StrokeThickness="2"/>
+                                        </Canvas>
+                                    </Viewbox>
+                                </Grid>
+                            </Border>
+                            <StackPanel Margin="26,14,18,10">
+                                <WrapPanel>
+                                    <WrapPanel.Resources>
+                                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                            <Setter Property="ContentTemplate"
+                                                    Value="{StaticResource ToolbarButtonContent}"/>
+                                            <Setter Property="Padding" Value="14,6"/>
+                                            <Setter Property="MinHeight" Value="36"/>
+                                            <Setter Property="Margin" Value="0,0,8,4"/>
+                                        </Style>
+                                    </WrapPanel.Resources>
+                                    <Button x:Name="oStartImport" Content="_Import From Active Directory…"
+                                            Tag="&#xE8B5;" Click="ImportProject_Click" FontWeight="SemiBold"
+                                            Background="{DynamicResource ChartAccentBrush}"
+                                            Foreground="{DynamicResource ChartSurfaceBrush}"
+                                            BorderBrush="{DynamicResource ChartAccentBrush}"/>
+                                    <Button Content="_New Organization" Tag="&#xE710;" Click="NewProject_Click"/>
+                                    <Button Content="_Open Project…" Tag="&#xE8B7;" Click="OpenProject_Click"/>
+                                </WrapPanel>
+                                <TextBlock x:Name="oRecoveryNotice" Visibility="Collapsed" TextWrapping="Wrap"
+                                           Text="Recovery files are available. Choose File > Recover to restore unsaved work."
+                                           Foreground="{DynamicResource ChartSecondaryTextBrush}" Margin="0,4,0,4"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <StackPanel x:Name="oRecentImportsPanel" Visibility="Collapsed" Margin="0,20,0,0">
+                        <TextBlock Text="Recent Imports" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                        <ItemsControl x:Name="oRecentImports" AutomationProperties.Name="Recent Imports">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Click="RecentImport_Click" HorizontalContentAlignment="Stretch"
+                                            Background="{DynamicResource ChartSurfaceBrush}" Padding="14,8"
+                                            Margin="0,3" AutomationProperties.Name="{Binding Title}">
+                                        <Button.ToolTip>
+                                            <TextBlock Text="{Binding Detail}" MaxWidth="560" TextWrapping="Wrap"/>
+                                        </Button.ToolTip>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Image Source="{StaticResource ImportIcon}" Width="18" Height="18"
+                                                   Margin="0,0,12,0"/>
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"
+                                                           FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding Detail}" TextTrimming="CharacterEllipsis"
+                                                           Margin="0,2,0,0"
+                                                           Foreground="{DynamicResource ChartSecondaryTextBrush}"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+            <Border x:Name="oErrorBanner" Visibility="Collapsed" VerticalAlignment="Top" HorizontalAlignment="Center"
+                    MaxWidth="760" Margin="24,16" Padding="14,10" CornerRadius="4" BorderThickness="4,1,1,1"
+                    Background="{DynamicResource ChartSurfaceBrush}" BorderBrush="{DynamicResource ChartBusyBrush}"
+                    AutomationProperties.Name="Error" AutomationProperties.LiveSetting="Assertive">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="_Dismiss" Click="DismissError_Click" Padding="10,4"
+                            Margin="16,0,0,0" VerticalAlignment="Top"/>
+                    <StackPanel>
+                        <TextBlock x:Name="oErrorSummary" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="oErrorDetail" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Foreground="{DynamicResource ChartSecondaryTextBrush}"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <Border x:Name="oMetricsPanel" Grid.Column="1" Width="320" Visibility="Collapsed"
+                    BorderBrush="{DynamicResource ChartBorderBrush}" BorderThickness="1,0,0,0"
+                    Background="{DynamicResource ChartSurfaceBrush}" Padding="16">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Grid.IsSharedSizeScope="True">
+                        <TextBlock Text="Workforce Metrics" FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="oMetricsDepartment" TextWrapping="Wrap" Margin="0,8,0,4"/>
+                        <TextBlock x:Name="oMetricsSummary" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource ChartSecondaryTextBrush}"/>
+                        <TextBlock Text="Includes nested containers and follows filters. Each position is counted once. Reports use primary managers."
+                                   TextWrapping="Wrap" Margin="0,4,0,16"
+                                   Foreground="{DynamicResource ChartSecondaryTextBrush}"/>
+                        <Grid Margin="0,0,0,16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Filled Positions" TextWrapping="Wrap" Margin="0,4,8,4"/>
+                            <TextBlock x:Name="oFilledPositions" Grid.Column="1" TextAlignment="Right" Margin="0,4"/>
+                            <TextBlock Grid.Row="1" Text="Vacancies" TextWrapping="Wrap" Margin="0,4,8,4"/>
+                            <TextBlock x:Name="oVacancies" Grid.Row="1" Grid.Column="1" TextAlignment="Right"
+                                       Margin="0,4"/>
+                            <TextBlock Grid.Row="2" Text="Vacancy Rate" TextWrapping="Wrap" Margin="0,4,8,4"/>
+                            <TextBlock x:Name="oVacancyRate" Grid.Row="2" Grid.Column="1" TextAlignment="Right"
+                                       Margin="0,4"
+                                       ToolTip="Vacancies As A Percentage Of All Positions"/>
+                        </Grid>
+                        <TextBlock Text="Direct Reports" FontWeight="SemiBold"/>
+                        <TextBlock Text="Reporting positions in this branch, grouped by manager."
+                                   TextWrapping="Wrap" Margin="0,4,0,8"
+                                   Foreground="{DynamicResource ChartSecondaryTextBrush}"/>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto" MinWidth="54" SharedSizeGroup="ManagerFilled"/>
+                                <ColumnDefinition Width="Auto" MinWidth="62" SharedSizeGroup="ManagerVacant"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Manager" FontWeight="SemiBold"/>
+                            <TextBlock Grid.Column="1" Text="Filled" TextAlignment="Right" FontWeight="SemiBold"/>
+                            <TextBlock Grid.Column="2" Text="Vacant" TextAlignment="Right" FontWeight="SemiBold"/>
+                        </Grid>
+                        <ItemsControl x:Name="oManagerMetrics" AutomationProperties.Name="Direct Reports By Manager">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto" MinWidth="54"
+                                                              SharedSizeGroup="ManagerFilled"/>
+                                            <ColumnDefinition Width="Auto" MinWidth="62"
+                                                              SharedSizeGroup="ManagerVacant"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,8,0"
+                                                    TextElement.FontStyle="{Binding PositionFontStyle}">
+                                            <TextBlock Text="{Binding Manager}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding Title}" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource ChartSecondaryTextBrush}"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Text="{Binding Filled, StringFormat={}{0:N0}}"
+                                                   TextAlignment="Right"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding Vacant, StringFormat={}{0:N0}}"
+                                                   TextAlignment="Right"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock x:Name="oManagerMetricsEmpty" Text="No managers in this container."
+                                   TextWrapping="Wrap" Margin="0,8" Visibility="Collapsed"/>
+                        <TextBlock Text="Job Titles" FontWeight="SemiBold" Margin="0,16,0,8"/>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto" MinWidth="54" SharedSizeGroup="MetricCount"/>
+                                <ColumnDefinition Width="Auto" MinWidth="62" SharedSizeGroup="MetricShare"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Job Title" FontWeight="SemiBold"/>
+                            <TextBlock Grid.Column="1" Text="People" TextAlignment="Right" FontWeight="SemiBold"/>
+                            <TextBlock Grid.Column="2" Text="Share" TextAlignment="Right" FontWeight="SemiBold"/>
+                        </Grid>
+                        <ItemsControl x:Name="oTitleMetrics" AutomationProperties.Name="People By Job Title">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto" MinWidth="54"
+                                                              SharedSizeGroup="MetricCount"/>
+                                            <ColumnDefinition Width="Auto" MinWidth="62"
+                                                              SharedSizeGroup="MetricShare"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Title}" TextWrapping="Wrap" Margin="0,0,8,0"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Count, StringFormat={}{0:N0}}"
+                                                   TextAlignment="Right"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding Share, StringFormat={}{0:P1}}"
+                                                   TextAlignment="Right"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock x:Name="oMetricsEmpty" Text="No people in this container."
+                                   TextWrapping="Wrap" Margin="0,8" Visibility="Collapsed"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+        <Border Grid.Row="3" Background="{DynamicResource ChartSurfaceBrush}"
+                BorderBrush="{DynamicResource ChartBorderBrush}"
+                BorderThickness="0,1,0,0">
+            <Grid>
+                <Grid Margin="16,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="0.35*" MinWidth="64" MaxWidth="140"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="oStatusText" Text="Ready" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
+                    <Button x:Name="oPresenceStatus" Grid.Column="1" Content="Presence Unavailable"
+                            Click="ReconnectPresence_Click" ToolTip="Reconnect To The Office Chat App"
+                            BorderThickness="0" Background="Transparent"
+                            Foreground="{DynamicResource ChartSecondaryTextBrush}" Margin="0,0,12,0"/>
+                    <StackPanel x:Name="oZoomPanel" Grid.Column="2" Orientation="Horizontal" IsEnabled="False">
+                        <StackPanel x:Name="oOrganizationSpacingRow" Orientation="Horizontal" Margin="0,0,12,0"
+                                    Visibility="Collapsed">
+                            <Label Content="_Spacing" Target="{Binding ElementName=oOrganizationSpacing}"
+                                   Padding="0,0,6,0" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="oOrganizationSpacing" MinWidth="66" IsEditable="False" SelectedIndex="4"
+                                      ItemStringFormat="{}{0:0%}" SelectionChanged="DisplayOption_Changed"
+                                      ToolTip="Space Between Organizations"
+                                      AutomationProperties.Name="Organization Spacing">
+                                <sys:Double>0.25</sys:Double>
+                                <sys:Double>0.50</sys:Double>
+                                <sys:Double>0.75</sys:Double>
+                                <sys:Double>0.90</sys:Double>
+                                <sys:Double>1.00</sys:Double>
+                                <sys:Double>1.10</sys:Double>
+                                <sys:Double>1.25</sys:Double>
+                            </ComboBox>
+                        </StackPanel>
+                        <Button x:Name="oFit" Tag="&#xE9A6;" ContentTemplate="{StaticResource ToolbarButtonContent}"
+                                Content="Fit" Click="Fit_Click" MinWidth="48" ToolTip="Fit Entire Chart"/>
+                        <Button x:Name="oFitWidth" Click="Fit_Click" Margin="4,0,12,0"
+                                AutomationProperties.Name="Fit Width" ToolTip="Fit Chart to Window Width">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource ChartActionIcon}" Margin="0,0,5,0"
+                                      Data="M 1,3 V 13 M 15,3 V 13 M 3,8 H 13 M 6,5 L 3,8 6,11 M 10,5 L 13,8 10,11"/>
+                                <TextBlock Text="Fit Width" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <Slider x:Name="oSlider" Grid.Column="3" Minimum=".05" Maximum="5" Value="1"
+                            IsEnabled="{Binding IsEnabled, ElementName=oZoomPanel}" VerticalAlignment="Center"
+                            ValueChanged="oSlider_ValueChanged" AutomationProperties.Name="Zoom"/>
+                    <TextBlock Grid.Column="4" Text="{Binding Value, ElementName=oSlider, StringFormat={}{0:0%}}"
+                               MinWidth="48" TextAlignment="Right" VerticalAlignment="Center"/>
+                </Grid>
+                <local:BusyAnimation x:Name="oProgress" Height="4" VerticalAlignment="Top" IsHitTestVisible="False"
+                                     IsIndeterminate="False" Foreground="{DynamicResource ChartAccentBrush}"
+                                     AutomationProperties.Name="Working"/>
+            </Grid>
+        </Border>
+        <Popup x:Name="oContactDetails" Placement="Bottom" VerticalOffset="3"
+               AllowsTransparency="True" AutomationProperties.Name="Contact Card">
+            <Border Background="{DynamicResource ChartSurfaceBrush}" BorderBrush="{DynamicResource ChartBorderBrush}"
+                    BorderThickness="1" CornerRadius="4" Padding="12,8" MaxWidth="420">
+                <StackPanel TextElement.Foreground="{DynamicResource ChartTextBrush}">
+                    <TextBlock Text="{Binding NameText}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding ContactDetails}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+        </Popup>
+    </Grid>
+</RibbonWindow>

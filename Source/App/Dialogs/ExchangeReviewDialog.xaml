@@ -1,0 +1,78 @@
+<Window x:Class="StaffMap.ExchangeReviewDialog" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Review Organization" Width="1000" Height="620" MinWidth="560" MinHeight="380"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResizeWithGrip"
+        Style="{StaticResource DialogWindow}">
+    <Window.Resources>
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="{DynamicResource ChartControlBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ChartTextBrush}"/>
+            <Setter Property="Padding" Value="8,7"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ChartBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="0,0,1,1"/>
+        </Style>
+        <Style TargetType="DataGridRow">
+            <Setter Property="Background" Value="{DynamicResource ChartSurfaceBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ChartTextBrush}"/>
+            <Setter Property="MaxHeight" Value="100"/>
+        </Style>
+        <Style TargetType="DataGridCell">
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="Foreground" Value="{DynamicResource ChartTextBrush}"/>
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource ChartControlBrush}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ReviewText" TargetType="TextBlock">
+            <Setter Property="Margin" Value="6,5"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="oDescription" TextWrapping="Wrap"/>
+        <DockPanel Grid.Row="1" Margin="0,12">
+            <Label Content="_Filter" Target="{Binding ElementName=oFilter}" Padding="0,0,10,0"
+                   VerticalAlignment="Center"/>
+            <TextBox x:Name="oFilter" MinHeight="30" Padding="6,4" TextChanged="Filter_TextChanged"
+                     AutomationProperties.Name="Filter Review"/>
+        </DockPanel>
+        <DataGrid x:Name="oChanges" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
+                  CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
+                  SelectionMode="Extended" GridLinesVisibility="Horizontal"
+                  HorizontalGridLinesBrush="{DynamicResource ChartBorderBrush}"
+                  Background="{DynamicResource ChartSurfaceBrush}" Foreground="{DynamicResource ChartTextBrush}"
+                  BorderBrush="{DynamicResource ChartBorderBrush}" RowHeaderWidth="0"
+                  EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                  AutomationProperties.Name="Organization Review">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Change" Binding="{Binding Change}" Width="160"
+                                    ElementStyle="{StaticResource ReviewText}"/>
+                <DataGridTextColumn Header="Item" Binding="{Binding Item}" Width="*" MinWidth="120"
+                                    ElementStyle="{StaticResource ReviewText}"/>
+                <DataGridTextColumn x:Name="oBeforeColumn" Header="Saved Chart" Binding="{Binding Before}"
+                                    Width="*" MinWidth="120" ElementStyle="{StaticResource ReviewText}"/>
+                <DataGridTextColumn x:Name="oAfterColumn" Header="Current Chart" Binding="{Binding After}"
+                                    Width="*" MinWidth="120" ElementStyle="{StaticResource ReviewText}"/>
+            </DataGrid.Columns>
+        </DataGrid>
+        <DockPanel Grid.Row="3" Margin="0,14,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="oAccept" Content="_Import" MinWidth="90" Padding="12,6" Margin="12,0,8,0"
+                        IsDefault="True" Click="Accept_Click"/>
+                <Button x:Name="oCancel" Content="_Cancel" MinWidth="90" Padding="12,6" IsCancel="True"/>
+            </StackPanel>
+            <TextBlock x:Name="oCount" TextWrapping="Wrap" VerticalAlignment="Center"/>
+        </DockPanel>
+    </Grid>
+</Window>

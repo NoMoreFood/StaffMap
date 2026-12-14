@@ -1,0 +1,25 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyVersion>$(Version).0</AssemblyVersion>
+    <FileVersion>$(AssemblyVersion)</FileVersion>
+    <ApplicationIcon>Resources\StaffMap.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
+    <GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
+    <GenerateAssemblyTitleAttribute>false</GenerateAssemblyTitleAttribute>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Web" />
+    <Reference Include="System.Web.Extensions" />
+    <EmbeddedResource Include="App.config" LogicalName="StaffMap.App.config" />
+    <SplashScreen Include="Resources\SplashScreenLoading.png" />
+    <Resource Include="Resources\StaffMap.ico;Resources\Grab.cur;Resources\Grabbing.cur" />
+    <None Update="Properties\Settings.settings" Generator="SettingsSingleFileGenerator"
+          LastGenOutput="Settings.Designer.cs" />
+    <Compile Update="Properties\Settings.Designer.cs" AutoGen="true" DesignTimeSharedInput="true"
+             DependentUpon="Settings.settings" />
+  </ItemGroup>
+</Project>

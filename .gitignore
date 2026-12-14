@@ -1,0 +1,31 @@
+# Generated releases, temporary files, and restored packages.
+/Build/Output/
+/Build/Temp/
+[Bb]in/
+[Oo]bj/
+[Pp]ublish/
+TestResults/
+/packages/
+
+# Local IDE, debugger, and profiling state.
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.psess
+*.vsp
+*.vspx
+*.diagsession
+/Source/App/StaffMap.idc
+*_wpftmp.csproj
+
+# Temporary binaries, caches, and logs outside build directories.
+*.exe
+*.dll
+*.pdb
+*.cache
+*.binlog
+*.log
+*.tmp
+*.temp

@@ -1,0 +1,309 @@
+﻿using Microsoft.Win32;
+using System;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Security;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Ribbon;
+using System.Windows.Interop;
+using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Shapes;
+
+namespace StaffMap
+{
+    public sealed class FontGlyphExtension : MarkupExtension
+    {
+        public string Glyph { get; set; }
+
+        public FontGlyphExtension() { }
+        public FontGlyphExtension(string glyph) { Glyph = glyph; }
+
+        public override object ProvideValue(IServiceProvider serviceProvider)
+        {
+            // Keep the outlined glyph sharp and resolve its brush again when the theme changes.
+            var drawing = new GeometryDrawing
+            {
+                Geometry = new FormattedText(Glyph, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                    new Typeface("Segoe MDL2 Assets"), 24, Brushes.Black, 1).BuildGeometry(new Point())
+            };
+            drawing.SetValue(GeometryDrawing.BrushProperty,
+                new DynamicResourceExtension("ChartTextBrush").ProvideValue(null));
+            return new DrawingImage(drawing);
+        }
+    }
+
+    internal static class AppTheme
+    {
+        private static readonly string[,] DarkPalette =
+        {
+            { "ChartCanvasBrush", "#151B24" },
+            { "ChartSurfaceBrush", "#212A36" },
+            { "ChartBorderBrush", "#485565" },
+            { "ChartDividerBorderBrush", "#394657" },
+            { "ChartTextBrush", "#E8EDF5" },
+            { "ChartSecondaryTextBrush", "#B8C5D6" },
+            { "ChartControlBrush", "#2B3544" },
+            { "ChartHoverBrush", "#3A4B61" },
+            { "ChartSelectedBrush", "#35577D" },
+            { "ChartSelectedTextBrush", "#E8EDF5" },
+            { "ChartAccentBrush", "#8FC7FF" },
+            { "ChartSearchBrush", "#514322" },
+            { "ChartSearchSelectedBrush", "#695015" },
+            { "ChartAvailableBrush", "#57C68A" },
+            { "ChartBusyBrush", "#F48686" },
+            { "ChartAwayBrush", "#EAC360" },
+            { "ChartUnavailableBrush", "#A6B5C9" },
+            { "ChartRootBrush", "#304B6E" },
+            { "ChartRootTextBrush", "#F1F7FF" },
+            { "ChartConnectorBorderBrush", "#8095AE" },
+            { "ChartBranch0TextBrush", "#96C8FF" },
+            { "ChartBranch0Brush", "#253E59" },
+            { "ChartBranch1TextBrush", "#7AD9C5" },
+            { "ChartBranch1Brush", "#203F42" },
+            { "ChartBranch2TextBrush", "#C5AEFF" },
+            { "ChartBranch2Brush", "#393351" },
+            { "ChartBranch3TextBrush", "#F1BC83" },
+            { "ChartBranch3Brush", "#49372C" },
+            { "ChartBranch4TextBrush", "#FFACC3" },
+            { "ChartBranch4Brush", "#4C303F" },
+            { "ChartLevel0Brush", "#212A36" },
+            { "ChartLevel1Brush", "#223246" },
+            { "ChartLevel2Brush", "#223B32" },
+            { "ChartLevel3Brush", "#3C3328" }
+        };
+
+        internal static bool WindowsUsesDarkMode()
+        {
+            try
+            {
+                return Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\" +
+                    "Personalize",
+                    "AppsUseLightTheme", 1) is int value && value == 0;
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException ||
+                exception is SecurityException)
+            {
+                Trace.WriteLine(exception);
+                return false;
+            }
+        }
+
+        internal static bool Apply(string choice, bool windowsDark, bool highContrast)
+        {
+            bool dark = !highContrast && (choice == "Dark" || (choice != "Light" && windowsDark));
+            var resources = Application.Current.Resources;
+
+            // Keep system contrast colors authoritative even when a light or dark override is saved.
+            for (int index = 0; index < DarkPalette.GetLength(0); index++)
+            {
+                string key = DarkPalette[index, 0];
+                if (!dark && !highContrast)
+                {
+                    resources.Remove(key);
+                    continue;
+                }
+                Color color;
+                if (highContrast)
+                {
+                    color = key.Contains("SelectedText") ? SystemColors.HighlightTextColor :
+                        key.Contains("Search") || key.Contains("Selected") || key.Contains("Hover") ?
+                            SystemColors.HighlightColor :
+                        key == "ChartControlBrush" ? SystemColors.ControlColor :
+                        key.Contains("Text") || key.Contains("Border") || key.Contains("Accent") ||
+                            key.Contains("Available") || key.Contains("Busy") || key.Contains("Away") ||
+                            key.Contains("Unavailable") ? SystemColors.WindowTextColor : SystemColors.WindowColor;
+                }
+                else color = (Color)ColorConverter.ConvertFromString(DarkPalette[index, 1]);
+                resources[key] = new SolidColorBrush(color);
+            }
+
+            // Native WPF templates also look up these system resources for text, popups, and ribbon headers.
+            object[,] systemBrushes =
+            {
+                { SystemColors.WindowBrushKey, "ChartSurfaceBrush" },
+                { SystemColors.WindowTextBrushKey, "ChartTextBrush" },
+                { SystemColors.ControlBrushKey, "ChartControlBrush" },
+                { SystemColors.ControlTextBrushKey, "ChartTextBrush" },
+                { SystemColors.ControlLightBrushKey, "ChartSurfaceBrush" },
+                { SystemColors.ControlLightLightBrushKey, "ChartSurfaceBrush" },
+                { SystemColors.ControlDarkBrushKey, "ChartBorderBrush" },
+                { SystemColors.ControlDarkDarkBrushKey, "ChartSecondaryTextBrush" },
+                { SystemColors.MenuBrushKey, "ChartSurfaceBrush" },
+                { SystemColors.MenuBarBrushKey, "ChartSurfaceBrush" },
+                { SystemColors.MenuTextBrushKey, "ChartTextBrush" },
+                { SystemColors.InfoBrushKey, "ChartSurfaceBrush" },
+                { SystemColors.InfoTextBrushKey, "ChartTextBrush" },
+                { SystemColors.GrayTextBrushKey, "ChartSecondaryTextBrush" },
+                { SystemColors.HighlightBrushKey, "ChartSelectedBrush" },
+                { SystemColors.HighlightTextBrushKey, "ChartSelectedTextBrush" },
+                { SystemColors.ActiveCaptionTextBrushKey, "ChartTextBrush" },
+                { SystemColors.InactiveCaptionTextBrushKey, "ChartSecondaryTextBrush" },
+                { SystemColors.ScrollBarBrushKey, "ChartControlBrush" }
+            };
+            for (int index = 0; index < systemBrushes.GetLength(0); index++)
+            {
+                if (highContrast) resources.Remove(systemBrushes[index, 0]);
+                else resources[systemBrushes[index, 0]] = resources[systemBrushes[index, 1]];
+            }
+            foreach (string caption in new[] { "ActiveCaptionGradient", "InactiveCaptionGradient" })
+                resources[new ComponentResourceKey(typeof(Ribbon), caption)] = resources["ChartSurfaceBrush"];
+            return dark;
+        }
+
+        private static readonly string[] RibbonBackgrounds =
+        { "groupsBorder", "titleBarBackground", "PopupOverlayBorder",
+            "SubMenuInnerBorder", "SideBarOverlay", "ResizeControl", "PopupBorder", "MenuBorder",
+            "OpaqueRect", "OverlayRect", "InnerOverlayRect", "CollapsedPopupBackgroundBorder",
+            "PART_CheckBorder" };
+
+        internal static void StyleRibbon(Control control)
+        {
+            bool highContrast = SystemParameters.HighContrast;
+            control.ApplyTemplate();
+            if (control.Template == null) return;
+
+            // The framework ribbon has fixed glass overlays that bypass its background property.
+            foreach (string name in RibbonBackgrounds)
+            {
+                var element = control.Template.FindName(name, control) as FrameworkElement;
+                DependencyProperty background = element is Border ? Border.BackgroundProperty :
+                    element is Panel ? Panel.BackgroundProperty : element is Shape ? Shape.FillProperty : null;
+                if (control is Ribbon && name == "groupsBorder" && element != null)
+                    element.Height = 104; // Reserve space for three rows and padded group captions.
+                if (control is RibbonCheckBox && name == "PART_CheckBorder" && element != null)
+                    element.Margin = new Thickness(0, 0, 4, 0);
+                if (background == null) continue;
+                if (highContrast) element.ClearValue(background);
+                else element.SetResourceReference(background, "ChartSurfaceBrush");
+            }
+            if (control is Ribbon ribbon)
+            {
+                foreach (RibbonTab tab in ribbon.Items) StyleRibbon(tab);
+            }
+            else if (control is RibbonTab tab)
+                foreach (RibbonGroup group in tab.Items) StyleRibbon(group);
+            else if (control is RibbonGroup group)
+            {
+                // Native caption caps clip the selected application font, including in collapsed groups.
+                if (control.Template.FindName("PART_Header", control) is FrameworkElement header)
+                {
+                    header.MaxHeight = double.PositiveInfinity;
+                    header.Margin = new Thickness(2, 3, 2, 4);
+                }
+                foreach (object item in group.Items)
+                    if (item is RibbonCheckBox checkBox) StyleRibbon(checkBox);
+            }
+            else if (control is RibbonCheckBox)
+            {
+                // Keep native state transitions without their fixed pale glass overlay.
+                if (control.Template.FindName("MiddleBorder", control) is Border middle)
+                {
+                    if (highContrast)
+                    {
+                        middle.ClearValue(FrameworkElement.MarginProperty);
+                        middle.ClearValue(Border.BorderThicknessProperty);
+                    }
+                    else
+                    {
+                        middle.Margin = new Thickness(0);
+                        middle.BorderThickness = new Thickness(0);
+                    }
+                }
+                if (control.Template.FindName("InnerBorder", control) is FrameworkElement overlay)
+                {
+                    if (highContrast) overlay.ClearValue(UIElement.VisibilityProperty);
+                    else overlay.Visibility = Visibility.Collapsed;
+                }
+                if (control.Template.FindName("CheckMark", control) is Shape check)
+                {
+                    if (highContrast) check.ClearValue(Shape.StrokeProperty);
+                    else check.Stroke = null;
+                }
+                if (control.Template.FindName("FocusVisual", control) is Shape focus)
+                {
+                    if (highContrast) focus.ClearValue(Shape.StrokeProperty);
+                    else focus.SetResourceReference(Shape.StrokeProperty, "ChartAccentBrush");
+                }
+            }
+        }
+
+    }
+
+    public partial class MainWindow
+    {
+        private HwndSource themeSource;
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+
+        private void InitializeTheme()
+        {
+            // Center File menu key tips in the gap between the item label and its shortcut.
+            foreach (var entry in oRibbon.ApplicationMenu.Items)
+                if (entry is RibbonApplicationMenuItem item)
+                    item.AddHandler(KeyTipService.ActivatingKeyTipEvent, new ActivatingKeyTipEventHandler((sender, e) =>
+                    {
+                        if (!(item.Template?.FindName("ItemLabel", item) is ContentPresenter label)) return;
+                        e.PlacementTarget = label;
+                        e.KeyTipHorizontalPlacement = KeyTipHorizontalPlacement.KeyTipCenterAtTargetRight;
+                        e.KeyTipHorizontalOffset = label.Margin.Right / 2;
+                        e.KeyTipVerticalPlacement = KeyTipVerticalPlacement.KeyTipCenterAtTargetCenter;
+                        e.KeyTipVerticalOffset = 0;
+                    }), true);
+
+            // Native popups can rebuild captions without changing the template or group size.
+            foreach (RibbonTab tab in oRibbon.Items)
+                foreach (RibbonGroup group in tab.Items)
+                    TrackRibbonGroup(group);
+            Loaded += (sender, args) => AppTheme.StyleRibbon(oRibbon);
+            SourceInitialized += (sender, args) =>
+            {
+                themeSource = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
+                themeSource.AddHook(ThemeWindowMessage);
+                ApplyTheme();
+            };
+            Closed += (sender, args) => themeSource?.RemoveHook(ThemeWindowMessage);
+            ApplyTheme();
+        }
+
+        private static void TrackRibbonGroup(RibbonGroup group)
+        {
+            group.LayoutUpdated += (sender, args) =>
+            {
+                if (group.Template?.FindName("PART_Header", group) is FrameworkElement header &&
+                    !double.IsPositiveInfinity(header.MaxHeight)) AppTheme.StyleRibbon(group);
+            };
+        }
+
+        private IntPtr ThemeWindowMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (message == 0x001A || message == 0x031A)
+                Dispatcher.BeginInvoke(new Action(() => { if (!bClosing) ApplyTheme(); }));
+            return IntPtr.Zero;
+        }
+
+        private void Theme_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (IsInitialized && !bHandlingLayoutToggle) ApplyTheme();
+        }
+
+        private void ApplyTheme()
+        {
+            string choice = (oThemeSelection.SelectedItem as ComboBoxItem)?.Tag as string ?? "System";
+            bool dark = AppTheme.Apply(choice, AppTheme.WindowsUsesDarkMode(), SystemParameters.HighContrast);
+            AppTheme.StyleRibbon(oRibbon);
+            if (themeSource != null)
+            {
+                int enabled = dark ? 1 : 0;
+                DwmSetWindowAttribute(themeSource.Handle, 20, ref enabled, sizeof(int));
+            }
+            if (oActiveOrgLevel != null)
+                foreach (var user in Members(oActiveOrgLevel)) user.RefreshTheme();
+            HighlightSearch();
+        }
+    }
+}

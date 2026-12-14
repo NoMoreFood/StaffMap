@@ -1,0 +1,16 @@
+<Project Sdk="WixToolset.Sdk/7.0.1">
+  <PropertyGroup>
+    <InstallerPlatform>x86</InstallerPlatform>
+    <OutputName>StaffMap-$(Version)</OutputName>
+    <Cultures>en-US</Cultures>
+    <DebugType>none</DebugType>
+    <!-- A rebuild replaces the installed package even when the release version is unchanged. -->
+    <SuppressIces>ICE61</SuppressIces>
+    <DefineConstants>ProductVersion=$(Version)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <BindPath Include="$(PayloadPath)" BindName="Payload" />
+    <PackageReference Include="WixToolset.UI.wixext" Version="$(WixToolsetVersion)" />
+    <PackageReference Include="WixToolset.Util.wixext" Version="$(WixToolsetVersion)" />
+  </ItemGroup>
+</Project>
