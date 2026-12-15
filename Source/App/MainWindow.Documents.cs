@@ -159,6 +159,8 @@ namespace StaffMap
             ReleaseDocumentFiles();
             if (recovered) recoveryFile = file;
             else documentFile = file;
+            oSavedViews.SelectedIndex = -1;
+            oViewName.Clear();
             ResetEditHistory(dirty: documentFile == null);
             return FinishDocumentChangeAsync(document, status, recoverySnapshot);
         }

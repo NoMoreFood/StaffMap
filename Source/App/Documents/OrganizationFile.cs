@@ -171,12 +171,12 @@ namespace StaffMap
             return bytes;
         }
 
-        internal static bool MatchesSnapshot(OrganizationDocument document, byte[] snapshot)
-        {
-            // Compare the stable serialized bytes directly, stopping at the first change.
-            var current = Serialize(document);
-            return current.Length == snapshot.Length && StartsWith(current, snapshot);
-        }
+        internal static bool MatchesSnapshot(OrganizationDocument document, byte[] snapshot) =>
+            MatchesSnapshot(Serialize(document), snapshot);
+
+        // Compare the stable serialized bytes directly, stopping at the first change.
+        internal static bool MatchesSnapshot(byte[] current, byte[] snapshot) =>
+            current.Length == snapshot.Length && StartsWith(current, snapshot);
 
         private static bool StartsWith(byte[] bytes, byte[] prefix)
         {

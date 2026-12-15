@@ -273,14 +273,16 @@ namespace StaffMap
                 VisibleLevels = visibleLevels, Company = filterCompany, Site = filterSite, Occupancy = filterOccupancy,
                 AttributeFilters = customFilters.Count == 0 ? null : new Dictionary<string, string>(customFilters),
                 ShowDottedLines = oShowDottedLines.IsChecked == true, Zoom = zoom,
-                // Anchor the viewport to chart content because layout padding changes with zoom and fitting.
-                HorizontalOffset = oScrollViewer.HorizontalOffset / zoom - bounds.Left,
-                VerticalOffset = oScrollViewer.VerticalOffset / zoom - bounds.Top
+                // Anchor to chart content and ignore rounding noise from restoring the viewport at fractional zoom.
+                HorizontalOffset = Math.Round(oScrollViewer.HorizontalOffset / zoom - bounds.Left, 6),
+                VerticalOffset = Math.Round(oScrollViewer.VerticalOffset / zoom - bounds.Top, 6)
             };
             return EditDocumentAsync(candidate =>
             {
-                candidate.SavedViews.RemoveAll(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase));
-                candidate.SavedViews.Add(view);
+                int index = candidate.SavedViews.FindIndex(item =>
+                    string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase));
+                if (index < 0) candidate.SavedViews.Add(view);
+                else candidate.SavedViews[index] = view;
                 return true;
             }, "Saving view...", "View saved in the project. Save the project to keep it.");
         }
@@ -329,7 +331,6 @@ namespace StaffMap
                     ConfigureLevels(OrgLevelConstruction.Levels(oActiveOrgLevel)
                         .Any(level => level.IsCollapsed) ? 0 : 1);
                 else ConfigureLevels(view.VisibleLevels + 1);
-                visibleLevels = view.VisibleLevels;
                 UpdateSearch();
                 oSlider.Minimum = Math.Min(oSlider.Minimum, view.Zoom);
                 oSlider.Value = view.Zoom;

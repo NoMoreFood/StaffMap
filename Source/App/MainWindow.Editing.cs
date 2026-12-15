@@ -121,6 +121,7 @@ namespace StaffMap
                     if (!change(candidate)) return false;
                     // Every subsequent edit, Undo and save needs a serializable current revision.
                     after = OrganizationFile.Serialize(candidate);
+                    if (OrganizationFile.MatchesSnapshot(after, before)) return false;
                     chart = candidate.ToChart(beforeMove);
                     return true;
                 });

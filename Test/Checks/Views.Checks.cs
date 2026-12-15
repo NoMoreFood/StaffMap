@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Ribbon;
@@ -13,29 +12,6 @@ using System.Windows.Media;
 
 internal static partial class StaffMapChecks
 {
-    [DllImport("user32.dll")]
-    private static extern bool GetKeyboardState([Out] byte[] keys);
-
-    [DllImport("user32.dll")]
-    private static extern bool SetKeyboardState(byte[] keys);
-
-    private static void PressControlKey(UIElement target, Key key)
-    {
-        // Route the gesture through WPF using only this test thread's keyboard state.
-        var original = new byte[256];
-        Require(GetKeyboardState(original), "The test thread's keyboard state is unavailable.");
-        var pressed = new byte[256];
-        pressed[KeyInterop.VirtualKeyFromKey(Key.LeftCtrl)] = pressed[0x11] = 0x80;
-        try
-        {
-            Require(SetKeyboardState(pressed), "The test thread could not set the Control modifier.");
-            InputManager.Current.ProcessInput(new KeyEventArgs(Keyboard.PrimaryDevice,
-                PresentationSource.FromVisual(target), Environment.TickCount, key)
-                { RoutedEvent = Keyboard.PreviewKeyDownEvent, Source = target });
-        }
-        finally { SetKeyboardState(original); }
-    }
-
     private static void CheckViewsAndReporting(string output)
     {
         var document = OrganizationDocument.Create();
@@ -213,33 +189,35 @@ internal static partial class StaffMapChecks
             var reopened = RoundTrip(window.Document);
             Require(reopened.SavedViews.Single().Site == "London", "Saved views do not round-trip.");
 
-            // Keep Save Current View expanded so keyboard gestures reach the view name on small screens.
+            // Route the commands to the ribbon and chart without taking keyboard focus from the desktop.
             window.MinWidth = window.Width;
+            window.ShowActivated = false;
             window.Show();
             ((RibbonTab)window.FindName("oViewTab")).IsSelected = true;
             window.UpdateLayout();
 
             // Text editing owns its undo history even when a chart edit can also be undone.
             var viewName = (TextBox)window.FindName("oViewName");
-            viewName.Focus();
             viewName.Text = "";
             viewName.IsUndoEnabled = false;
             viewName.IsUndoEnabled = true;
             viewName.SelectedText = "Draft";
-            PressControlKey(viewName, Key.Z);
+            ApplicationCommands.Undo.Execute(null, viewName);
             Require(viewName.Text == "" && window.Document.SavedViews.Count == 1,
                 "Undo did not clear the view name while preserving the saved view. Text: " + viewName.Text);
-            PressControlKey(viewName, Key.Z);
-            WaitForEdit(window);
-            Require(window.Document.SavedViews.Count == 1, "Undo with no text history rolls back the saved view.");
-            PressControlKey(viewName, Key.Y);
+            Require(!ApplicationCommands.Undo.CanExecute(null, viewName),
+                "An empty text history allows Undo to reach the chart.");
+            ApplicationCommands.Redo.Execute(null, viewName);
             Require(viewName.Text == "Draft" && window.Document.SavedViews.Count == 1,
                 "Redo in the view name changes chart history.");
-            slider.Focus();
-            PressControlKey(slider, Key.Z);
+
+            // Chart commands remain available outside the text editor.
+            Require(ApplicationCommands.Undo.CanExecute(null, slider), "Chart Undo is disabled.");
+            ApplicationCommands.Undo.Execute(null, slider);
             WaitForEdit(window);
             Require(window.Document.SavedViews.Count == 0, "Saving a view is not undoable.");
-            PressControlKey(slider, Key.Y);
+            Require(ApplicationCommands.Redo.CanExecute(null, slider), "Chart Redo is disabled.");
+            ApplicationCommands.Redo.Execute(null, slider);
             WaitForEdit(window);
             Require(window.Document.SavedViews.Count == 1, "Redo does not restore a saved view.");
             var dotted = (RibbonCheckBox)window.FindName("oShowDottedLines");
@@ -266,6 +244,20 @@ internal static partial class StaffMapChecks
             ((RibbonTab)window.FindName("oViewTab")).IsSelected = true;
             Layout(content, 1180, 780);
             Render(content, System.IO.Path.Combine(output, "Filters-And-Views.png"), 144);
+
+            // Saving identical view settings must not consume an undo step or clear Redo.
+            Complete(window.UndoEditAsync());
+            var sameView = window.SaveViewAsync(saved.Name);
+            Complete(sameView);
+            Require(!sameView.Result && ((RibbonButton)window.FindName("oRedo")).IsEnabled,
+                "Saving the same view again discards redo history.");
+
+            // Replacing the project must not carry a name or an action target over from the last chart.
+            var views = (ComboBox)window.FindName("oSavedViews");
+            views.SelectedItem = window.Document.SavedViews.First();
+            Complete(window.NewDocumentAsync());
+            Require(views.SelectedIndex < 0 && viewName.Text.Length == 0,
+                "A new project retains the previous project's view name.");
         });
     }
 }
