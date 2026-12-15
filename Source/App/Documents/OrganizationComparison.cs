@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
-using System.Text.RegularExpressions;
 
 namespace StaffMap
 {
@@ -16,10 +14,6 @@ namespace StaffMap
 
     internal static class OrganizationComparison
     {
-        private static readonly (FieldInfo Field, string Label)[] TextFields = OrganizationPerson.TextFields
-            .Select(field => (field, field.Name == nameof(OrganizationPerson.Location) ? "Office" :
-                Regex.Replace(field.Name, "(?<=[a-z])([A-Z])", " $1"))).ToArray();
-
         internal static List<OrganizationChange> Compare(OrganizationDocument before, OrganizationDocument after)
         {
             before.Validate();
@@ -86,12 +80,11 @@ namespace StaffMap
             {
                 if (!positionMap.TryGetValue(previous.Id, out Guid id))
                 {
-                    string previousLabel = Label(previous, oldPeople);
-                    Add("Removed Position", previousLabel, Describe(previous, previousLabel), "");
+                    Add("Removed Position", previous.Label(oldPeople), previous.Label(oldPeople, true), "");
                     continue;
                 }
                 var current = newPositions[id];
-                string label = Label(current, newPeople);
+                string label = current.Label(newPeople);
                 Changed("Title", label, previous.Title, current.Title);
                 Changed("Directory Manager Path", label, previous.SourceManagerPath, current.SourceManagerPath);
                 if (Mapped(previous.PersonId, personMap) != current.PersonId)
@@ -102,8 +95,8 @@ namespace StaffMap
                         ManagerLabel(current.ManagerPositionId, newPositions, newPeople));
                 if (!Equivalent(previous.SecondaryManagerPositionIds, current.SecondaryManagerPositionIds, mapPosition))
                     Add("Dotted-Line Managers", label,
-                        Names(previous.SecondaryManagerPositionIds, oldPositions, item => Label(item, oldPeople)),
-                        Names(current.SecondaryManagerPositionIds, newPositions, item => Label(item, newPeople)));
+                        Names(previous.SecondaryManagerPositionIds, oldPositions, item => item.Label(oldPeople)),
+                        Names(current.SecondaryManagerPositionIds, newPositions, item => item.Label(newPeople)));
                 var previousPlacements = oldPlacements[previous.Id];
                 var currentPlacements = newPlacements[id];
                 if (!Equivalent(previousPlacements, currentPlacements, mapPlacement))
@@ -111,10 +104,7 @@ namespace StaffMap
                         PlacementNames(currentPlacements, newDepartments));
             }
             foreach (var current in Unmatched(newPositions, positionMap.Values))
-            {
-                string label = Label(current, newPeople);
-                Add("Added Position", label, "", Describe(current, label));
-            }
+                Add("Added Position", current.Label(newPeople), "", current.Label(newPeople, true));
 
             // Position changes already describe their occupants. Report unmatched, unassigned people separately.
             foreach (var person in Unmatched(oldPeople, personMap.Keys, before.Positions))
@@ -129,9 +119,8 @@ namespace StaffMap
                 if (previous.DirectoryId != current.DirectoryId)
                     Add("Directory ID", label, DirectorySources.FormatId(previous.DirectoryId),
                         DirectorySources.FormatId(current.DirectoryId));
-                foreach (var item in TextFields)
-                    Changed(item.Label, label, (string)item.Field.GetValue(previous),
-                        (string)item.Field.GetValue(current));
+                foreach (var (field, name) in OrganizationPerson.TextFields)
+                    Changed(name, label, (string)field.GetValue(previous), (string)field.GetValue(current));
                 var oldKeys = previous.AdditionalAttributes?.Keys;
                 var newKeys = current.AdditionalAttributes?.Keys;
                 if (oldKeys == null && newKeys == null) continue;
@@ -221,13 +210,7 @@ namespace StaffMap
             SortedNames(ids.Select(id => name(records[id])));
 
         private static string ManagerLabel(Guid? manager, Dictionary<Guid, OrganizationPosition> positions,
-            Dictionary<Guid, OrganizationPerson> people) => manager is Guid id ? Label(positions[id], people) : "";
-
-        private static string Label(OrganizationPosition position, Dictionary<Guid, OrganizationPerson> people) =>
-            position.PersonId.HasValue ? people[position.PersonId.Value].Label :
-                OrganizationPosition.VacantLabel(position.Title);
-        private static string Describe(OrganizationPosition position, string label) =>
-            label + (string.IsNullOrWhiteSpace(position.Title) ? "" : " — " + position.Title);
+            Dictionary<Guid, OrganizationPerson> people) => manager is Guid id ? positions[id].Label(people) : "";
 
         private static Dictionary<Guid, List<Guid>> Parents(OrganizationDocument document)
         {

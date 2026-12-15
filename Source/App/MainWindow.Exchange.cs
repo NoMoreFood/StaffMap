@@ -67,7 +67,7 @@ namespace StaffMap
             var entries = document.Positions.ToDictionary(item => item.Id, item =>
             {
                 string label = item.PersonId is Guid id ? rules.Format("DisplayName", people[id].Label) :
-                    rules.Format("Title", item.Title) + " (Vacant)";
+                    OrganizationPosition.VacantLabel(rules.Format("Title", item.Title));
                 return (Label: label, Placements: new List<string>());
             });
 

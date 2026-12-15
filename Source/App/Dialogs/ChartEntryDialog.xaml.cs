@@ -184,9 +184,9 @@ namespace StaffMap
             return positions.Select(position =>
             {
                 string title = document.DisplayText("Title", position.Title);
-                if (string.IsNullOrWhiteSpace(title)) title = "Position";
                 if (!position.PersonId.HasValue)
-                    return new PositionChoice(position.Id, title + " (Vacant)", vacant: true);
+                    return new PositionChoice(position.Id, OrganizationPosition.VacantLabel(title), vacant: true);
+                if (string.IsNullOrWhiteSpace(title)) title = "Position";
                 var person = people[position.PersonId.Value];
                 return new PositionChoice(position.Id, document.DisplayText("DisplayName", person.Label) +
                     " — " + title);

@@ -869,8 +869,23 @@ namespace StaffMap
 
     public sealed class OrganizationPerson
     {
-        internal static readonly FieldInfo[] TextFields = typeof(OrganizationPerson).GetFields()
-            .Where(field => field.FieldType == typeof(string)).ToArray();
+        internal static readonly (FieldInfo Field, string Label)[] TextFields = typeof(OrganizationPerson).GetFields()
+            .Where(field => field.FieldType == typeof(string))
+            .Select(field => (field, FieldLabel(field.Name))).ToArray();
+
+        private static string FieldLabel(string field)
+        {
+            switch (field)
+            {
+                case nameof(DisplayName): return "Display Name";
+                case nameof(Location): return "Office";
+                case nameof(EmployeeNumber): return "Employee Number";
+                case nameof(SourcePath): return "Directory Path";
+                case nameof(UserPrincipalName): return "User Principal Name";
+                case nameof(SipAddress): return "SIP Address";
+                default: return field;
+            }
+        }
 
         public Guid Id = Guid.NewGuid();
         public Guid DirectoryId;
@@ -934,6 +949,13 @@ namespace StaffMap
         {
             ManagerPositionId = manager;
             if (manager.HasValue) SecondaryManagerPositionIds.Remove(manager.Value);
+        }
+
+        internal string Label(Dictionary<Guid, OrganizationPerson> people, bool includeTitle = false)
+        {
+            if (!PersonId.HasValue) return VacantLabel(Title);
+            string name = people[PersonId.Value].Label;
+            return includeTitle && !string.IsNullOrWhiteSpace(Title) ? name + " — " + Title : name;
         }
 
         internal static string VacantLabel(string title) =>

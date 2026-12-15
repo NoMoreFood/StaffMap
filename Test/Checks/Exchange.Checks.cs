@@ -137,11 +137,13 @@ internal static partial class StaffMapChecks
         relinked.Departments[1].DirectoryId = Guid.Empty;
         relinked.Departments[1].SourcePath = "LDAP://CN=Operations";
         relinked.People[0].DirectoryId = Guid.NewGuid();
+        relinked.People[0].SourcePath = "CN=Director";
+        relinked.People[0].SipAddress = "sip:director@example.test";
         relinked.Positions[1].SourceManagerPath = "CN=Director";
         var links = OrganizationComparison.Compare(original, relinked);
         Require(links.Select(item => item.Change).OrderBy(value => value).SequenceEqual(
             new[] { "Container Directory ID", "Container Directory Path", "Directory ID", "Directory Manager Path",
-                "Virtual Root" }.OrderBy(value => value)) &&
+                "Directory Path", "SIP Address", "Virtual Root" }.OrderBy(value => value)) &&
             links.Single(change => change.Change == "Directory ID").After == relinked.People[0].DirectoryId.ToString(),
             "Chart comparison misses changes to directory links or the virtual root.");
 
@@ -165,8 +167,9 @@ internal static partial class StaffMapChecks
             "Container Name", "Container Notes", "Site", "Office", "Added Position", "Removed Person", "Added Person" })
             Require(changes.Count(item => item.Change == kind) == 1,
                 "Chart comparison omitted or duplicated " + kind + ".");
-        Require(OrganizationComparison.Compare(modified, original).Any(item => item.Change == "Removed Position"),
-            "Chart comparison does not detect removed positions.");
+        Require(changes.Single(item => item.Change == "Added Position").After == "Coordinator (Vacant)" &&
+            OrganizationComparison.Compare(modified, original).Single(item => item.Change == "Removed Position")
+                .Before == "Coordinator (Vacant)", "Chart comparison omits or repeats a vacant position's title.");
         Require(changes.Single(item => item.Change == "Removed Person").Before == "Unassigned" &&
             changes.Single(item => item.Change == "Added Person").After == "Incoming Unassigned",
             "Chart comparison omits the identities of added or removed unassigned people.");

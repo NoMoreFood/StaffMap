@@ -179,11 +179,11 @@ namespace StaffMap
                 if (scope == DirectoryRefreshScope.Groups || targetId.HasValue && match.Id != targetId) continue;
 
                 // Unassigned people still have directory details, independent of any job or membership.
-                foreach (var field in OrganizationPerson.TextFields)
+                foreach (var (field, name) in OrganizationPerson.TextFields)
                 {
                     string current = (string)field.GetValue(match), next = (string)field.GetValue(person);
                     if (current == next) continue;
-                    Add(person.DisplayName, FieldLabel(field.Name), current, next,
+                    Add(person.Label, name, current, next,
                         context => field.SetValue(context.Person(match.Id), next));
                 }
 
@@ -195,7 +195,7 @@ namespace StaffMap
                         if (old.SequenceEqual(attribute.Value)) continue;
                         Changes.Add(new DirectoryChange
                         {
-                            Item = person.DisplayName, Field = attribute.Key, Current = string.Join(", ", old),
+                            Item = person.Label, Field = attribute.Key, Current = string.Join(", ", old),
                             Incoming = string.Join(", ", attribute.Value), Apply = context =>
                             {
                                 var target = context.Person(match.Id);
@@ -207,7 +207,7 @@ namespace StaffMap
                         });
                     }
                 if (hasPosition && existing.Title != position.Title)
-                    Add(person.DisplayName, "Job Title", existing.Title, position.Title,
+                    Add(person.Label, "Job Title", existing.Title, position.Title,
                         context => context.Position(existing.Id).Title = position.Title);
             }
 
@@ -230,22 +230,22 @@ namespace StaffMap
                     (!manager.HasValue && !string.IsNullOrWhiteSpace(position.SourceManagerPath)))
                 {
                     if (existing.SourceManagerPath != position.SourceManagerPath)
-                        Add(PositionName(position, incomingPeople), "Directory Manager Path",
+                        Add(position.Label(incomingPeople, true), "Directory Manager Path",
                             existing.SourceManagerPath, position.SourceManagerPath,
                             context => context.Position(existingId).SourceManagerPath = position.SourceManagerPath);
                     continue;
                 }
                 string current = existing.ManagerPositionId.HasValue ?
-                    PositionName(sourcePositions[existing.ManagerPositionId.Value], people) : "None";
+                    sourcePositions[existing.ManagerPositionId.Value].Label(people, true) : "None";
                 string next = position.ManagerPositionId.HasValue ?
-                    PositionName(incomingPositions[position.ManagerPositionId.Value], incomingPeople) :
-                    manager.HasValue ? PositionName(sourcePositions[manager.Value], people) : "None";
+                    incomingPositions[position.ManagerPositionId.Value].Label(incomingPeople, true) :
+                    manager.HasValue ? sourcePositions[manager.Value].Label(people, true) : "None";
                 if (current == next)
                 {
                     current += " (" + existing.ManagerPositionId + ")";
                     next += " (" + manager + ")";
                 }
-                Add(PositionName(position, incomingPeople), "Primary Manager", current, next, context =>
+                Add(position.Label(incomingPeople, true), "Primary Manager", current, next, context =>
                 {
                     var updated = context.Position(existing.Id);
                     updated.SetPrimaryManager(position.ManagerPositionId.HasValue ?
@@ -291,7 +291,7 @@ namespace StaffMap
                     expected.Add(mapped);
                     bool placed = roles.TryGetValue(mapped, out bool wasManager);
                     if (placed && wasManager == manager) return;
-                    Add(existing.Name + " / " + PositionName(incomingPositions[id], incomingPeople),
+                    Add(existing.Name + " / " + incomingPositions[id].Label(incomingPeople, true),
                         "Membership", placed ? RoleName(wasManager) : "Not In Container", RoleName(manager),
                         context =>
                         {
@@ -311,7 +311,7 @@ namespace StaffMap
                     if (!(position.PersonId is Guid personId)) continue;
                     var person = people[personId];
                     if (!Linked(person.DirectoryId, person.SourcePath)) continue;
-                    Add(existing.Name + " / " + PositionName(position, people), "Membership",
+                    Add(existing.Name + " / " + position.Label(people, true), "Membership",
                         RoleName(roles[id]), "Remove From Container",
                         context => context.RemovedPlacements.Add((existing.Id, id)));
                 }
@@ -348,20 +348,6 @@ namespace StaffMap
         private Guid MappedDepartment(Guid id) =>
             matchedDepartments.TryGetValue(id, out Guid mapped) ? mapped : id;
 
-        private static string FieldLabel(string field)
-        {
-            switch (field)
-            {
-                case nameof(OrganizationPerson.DisplayName): return "Display Name";
-                case nameof(OrganizationPerson.Location): return "Office";
-                case nameof(OrganizationPerson.EmployeeNumber): return "Employee Number";
-                case nameof(OrganizationPerson.SourcePath): return "Directory Path";
-                case nameof(OrganizationPerson.UserPrincipalName): return "User Principal Name";
-                case nameof(OrganizationPerson.SipAddress): return "SIP Address";
-                default: return field;
-            }
-        }
-
         private void Add(string item, string field, string current, string next, Action<ApplyContext> apply)
         {
             current = current ?? "";
@@ -371,13 +357,6 @@ namespace StaffMap
             {
                 Item = item ?? "", Field = field, Current = current, Incoming = next, Apply = apply
             });
-        }
-
-        private static string PositionName(OrganizationPosition position, Dictionary<Guid, OrganizationPerson> people)
-        {
-            if (!position.PersonId.HasValue) return position.Title + " (Vacant)";
-            var person = people[position.PersonId.Value];
-            return person.Label + (string.IsNullOrWhiteSpace(position.Title) ? "" : " — " + position.Title);
         }
 
         internal bool Apply(OrganizationDocument candidate, IEnumerable<DirectoryChange> selected,
