@@ -181,11 +181,8 @@ namespace StaffMap
             };
         }
 
-        private static IEnumerable<UserStruct> Members(OrgLevelConstruction.OrgLevel level, bool descendants = true)
-        {
-            var levels = descendants ? OrgLevelConstruction.Levels(level) : new[] { level };
-            return levels.SelectMany(group => group.Positions).Distinct();
-        }
+        private static IEnumerable<UserStruct> Members(OrgLevelConstruction.OrgLevel level) =>
+            OrgLevelConstruction.Levels(level).SelectMany(group => group.Positions).Distinct();
 
         private void UpdatePresenceStatus()
         {
@@ -492,7 +489,8 @@ namespace StaffMap
                     .GroupBy(card => card.Organization.DocumentId)
                     .ToDictionary(group => group.Key, group => new Queue<OrgLevelControl>(group)) : null;
                 OrgLevelConstruction.CreateTree(oActiveOrgLevel, nodes, visibleLevels: visibleLevels,
-                    filter: MatchesFilter, summary: style == OrgLayoutStyle.RadialTree, existing: cards);
+                    filter: MatchesFilter, summary: style == OrgLayoutStyle.RadialTree, existing: cards,
+                    vacancies: filterOccupancy == VacantPositions);
                 OrgLevelConstruction.PlaceNodes(oCanvas, nodes, style, (int)oTreeSpacing.SelectedItem,
                     reuseCards, spacingScale);
             }
@@ -502,7 +500,8 @@ namespace StaffMap
                     Orientation.Vertical : Orientation.Horizontal;
                 var nested = oCanvas.Children.OfType<OrgLevelNested>().FirstOrDefault();
                 var root = OrgLevelConstruction.CreateTree(oActiveOrgLevel, orientation,
-                    visibleLevels: visibleLevels, filter: MatchesFilter, existing: nested, spacingScale: spacingScale);
+                    visibleLevels: visibleLevels, filter: MatchesFilter, existing: nested, spacingScale: spacingScale,
+                    vacancies: filterOccupancy == VacantPositions);
                 OrgLevelConstruction.SetCardOrder(oCanvas.Children, new[] { root });
                 Canvas.SetLeft(root, 0);
                 Canvas.SetTop(root, 0);

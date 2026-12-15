@@ -153,7 +153,8 @@ namespace StaffMap
             var members = OrgLevelConstruction.UniqueMembers(oActiveOrgLevel).Where(MatchesFilter).ToList();
             oMetricsDepartment.Text = oActiveOrgLevel.Caption;
             oMetricsSummary.Text = string.Format("{0:N0} This Level · {1:N0} Total",
-                OrgLevelConstruction.UniqueMembers(oActiveOrgLevel, false).Count(MatchesFilter), members.Count);
+                CountedMembers(oActiveOrgLevel, false).Count(),
+                filterOccupancy == VacantPositions ? vacant : members.Count);
             oTitleMetrics.ItemsSource = members
                 .GroupBy(user => user.Title?.Trim() ?? "", StringComparer.OrdinalIgnoreCase)
                 .OrderByDescending(group => group.Count())
@@ -390,7 +391,7 @@ namespace StaffMap
         {
             if (user == null || query.Length == 0) return false;
             if (Contains(user.DisplayName, query) || Contains(user.Title, query) ||
-                Contains(user.EmployeeNumber, query) ||
+                (user.Name != user.DisplayName && Contains(user.Name, query)) || Contains(user.EmployeeNumber, query) ||
                 (user.NameText != user.DisplayName && Contains(user.NameText, query)) ||
                 (user.TitleText != user.Title && Contains(user.TitleText, query))) return true;
             if (user.CustomValues == null) return false;

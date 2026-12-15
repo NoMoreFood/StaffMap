@@ -614,7 +614,8 @@ namespace StaffMap
             }
         }
 
-        internal static IEnumerable<UserStruct> UniqueMembers(OrgLevel root, bool includeSubdepartments = true)
+        internal static IEnumerable<UserStruct> UniqueMembers(OrgLevel root, bool includeSubdepartments = true,
+            bool vacancies = false)
         {
             // Directory identities keep shared memberships distinct from different people with the same name or email.
             var identities = new HashSet<Guid>();
@@ -624,7 +625,7 @@ namespace StaffMap
             {
                 foreach (var user in level.Positions)
                 {
-                    if (user.IsVacant) continue;
+                    if (user.IsVacant != vacancies) continue;
                     string address = user.DirectoryId == Guid.Empty ? user.DirectoryAddress : null;
                     if (user.DirectoryId != Guid.Empty ? identities.Add(user.DirectoryId) :
                         !string.IsNullOrWhiteSpace(address) ? addresses.Add(address) : anonymous.Add(user))
@@ -667,24 +668,21 @@ namespace StaffMap
         public static TreeNodeModel<OrgLevelControl> CreateTree(OrgLevel parent,
             List<TreeNodeModel<OrgLevelControl>> nodes, TreeNodeModel<OrgLevelControl> parentNode = null,
             int visibleLevels = int.MaxValue, Func<UserStruct, bool> filter = null, bool summary = false,
-            Dictionary<Guid, Queue<OrgLevelControl>> existing = null)
+            Dictionary<Guid, Queue<OrgLevelControl>> existing = null, bool vacancies = false)
         {
             var control = existing != null && existing.TryGetValue(parent.DocumentId, out var cards) &&
                 cards.Count > 0 ? cards.Dequeue() : new OrgLevelControl { Margin = new Thickness(0) };
             control.ParentDepartment = parentNode?.Item;
-            control.SetOrganization(parent, visibleLevels <= 1, treeView: true, filter: filter, summary: summary);
+            control.SetOrganization(parent, visibleLevels <= 1, treeView: true, filter: filter, summary: summary,
+                vacancies: vacancies);
             var node = new TreeNodeModel<OrgLevelControl>(control);
             nodes.Add(node);
             if (!parent.IsCollapsed && visibleLevels > 1)
                 foreach (OrgLevel child in parent.oSubs)
-                    node.Children.Add(CreateTree(child, nodes, node, visibleLevels - 1, filter, summary, existing));
+                    node.Children.Add(CreateTree(child, nodes, node, visibleLevels - 1, filter, summary, existing,
+                        vacancies));
             return node;
         }
-
-        public static void PlaceNodes(Canvas canvas, List<TreeNodeModel<OrgLevelControl>> nodes,
-            bool horizontal = false, bool radial = false, double horizontalSpacing = 8) =>
-            PlaceNodes(canvas, nodes, radial ? OrgLayoutStyle.RadialTree :
-                horizontal ? OrgLayoutStyle.HorizontalTree : OrgLayoutStyle.VerticalTree, horizontalSpacing);
 
         internal static void SetCardOrder(UIElementCollection children, IReadOnlyList<FrameworkElement> cards)
         {
@@ -901,7 +899,8 @@ namespace StaffMap
 
         public static OrgLevelNested CreateTree(OrgLevel parent, Orientation orientation, int level = 0,
             int visibleLevels = int.MaxValue, OrgLevelControl parentControl = null,
-            Func<UserStruct, bool> filter = null, OrgLevelNested existing = null, double spacingScale = 1)
+            Func<UserStruct, bool> filter = null, OrgLevelNested existing = null, double spacingScale = 1,
+            bool vacancies = false)
         {
             var childOrientation = parent.DepthBelow <= 1 ? orientation :
                 (orientation == Orientation.Vertical ? Orientation.Horizontal : Orientation.Vertical);
@@ -909,7 +908,7 @@ namespace StaffMap
             control.Margin = new Thickness(6 * spacingScale);
             control.oStack.Orientation = childOrientation;
             control.OrgLevel.ParentDepartment = parentControl;
-            control.OrgLevel.SetOrganization(parent, visibleLevels <= 1, filter: filter);
+            control.OrgLevel.SetOrganization(parent, visibleLevels <= 1, filter: filter, vacancies: vacancies);
             control.oMainBorder.SetResourceReference(Border.BackgroundProperty, "ChartLevel" + level % 4 + "Brush");
             // Match siblings by department so expanding or pruning one branch leaves the others attached.
             var children = control.oStack.Children;
@@ -923,7 +922,7 @@ namespace StaffMap
                 OrgLevelNested placed = null;
                 previous?.TryGetValue(child.DocumentId, out placed);
                 branch[index] = CreateTree(child, orientation, level + 1, visibleLevels - 1,
-                    control.OrgLevel, filter, placed, spacingScale);
+                    control.OrgLevel, filter, placed, spacingScale, vacancies);
             }
             SetCardOrder(children, branch);
             return control;

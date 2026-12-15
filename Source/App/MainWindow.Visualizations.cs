@@ -490,11 +490,9 @@ namespace StaffMap
             return panel;
         }
 
-        private IEnumerable<UserStruct> CountedMembers(Level level, bool descendants = true)
-        {
-            return (filterOccupancy == VacantPositions ? Members(level, descendants) :
-                OrgLevelConstruction.UniqueMembers(level, descendants)).Where(MatchesFilter);
-        }
+        private IEnumerable<UserStruct> CountedMembers(Level level, bool descendants = true) =>
+            OrgLevelConstruction.UniqueMembers(level, descendants, filterOccupancy == VacantPositions)
+                .Where(MatchesFilter);
 
         private FrameworkElement RenderMatrix()
         {

@@ -148,16 +148,14 @@ internal static partial class StaffMapChecks
                     "The chart does not show the secondary reporting connector in " + layout);
                 Require(Descendants<OrgIndividual>(canvas).Single(row => row.UserStructSource.PositionId == report.Id)
                     .UserStructSource.DottedLineManagers == "Project Manager", "Dotted-line labels omit the manager.");
-                if (layout == "oLayoutColumns")
-                {
-                    var occupancy = (ComboBox)window.FindName("oFilterOccupancy");
-                    occupancy.SelectedIndex = 2;
-                    Require(Descendants<OrgIndividual>(canvas).Single().UserStructSource.IsVacant &&
-                        Descendants<OrgLevelControl>(canvas).All(card =>
-                            ((TextBlock)card.FindName("oHeadcount")).Text == "1 vacancy"),
-                        "Filtering the roster to vacancies leaves stale totals or occupied positions.");
-                    occupancy.SelectedIndex = 0;
-                }
+                var occupancy = (ComboBox)window.FindName("oFilterOccupancy");
+                occupancy.SelectedIndex = 2;
+                Require(Descendants<OrgIndividual>(canvas).Single().UserStructSource.IsVacant &&
+                    ((TextBlock)window.FindName("oMetricsSummary")).Text == "0 This Level · 1 Total" &&
+                    Descendants<OrgLevelControl>(canvas).All(card =>
+                        ((TextBlock)card.FindName("oHeadcount")).Text == "1 vacancy"),
+                    "Vacancy filtering leaves stale totals or occupied positions in " + layout);
+                occupancy.SelectedIndex = 0;
             }
             var dialog = new ChartEntryDialog(window.Document, branch.Id,
                 window.Document.Positions.Single(item => item.Id == report.Id), false);

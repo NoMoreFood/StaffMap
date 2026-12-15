@@ -149,6 +149,14 @@ internal static partial class StaffMapChecks
                 !Descendants<OrgIndividual>(canvas).Single().UserStructSource.IsVacant,
                 "Filling a vacancy duplicates the position or fails to display its occupant.");
 
+            var search = (TextBox)window.FindName("oSearch");
+            search.Text = "Rivera";
+            Click(window, "oSearchNext");
+            Require(((TextBlock)window.FindName("oSearchStatus")).Text == "1 Of 1" &&
+                Descendants<OrgIndividual>(canvas).Single().UserStructSource.NameText == "Sam R.",
+                "Find misses a person's full name when the chart uses a shorter display name.");
+            search.Clear();
+
             // Form choices exclude cycles, while the transaction also rejects invalid changes from other callers.
             person = new ChartEntryDialog(window.Document, engineering,
                 window.Document.Positions.Single(item => item.Id == alice), false);

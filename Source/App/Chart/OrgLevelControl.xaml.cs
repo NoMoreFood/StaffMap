@@ -361,7 +361,8 @@ namespace StaffMap
         }
 
         public void SetOrganization(OrgLevelConstruction.OrgLevel organization, bool limitCollapsed = false,
-            bool treeView = false, Func<UserStruct, bool> filter = null, bool summary = false, bool columns = false)
+            bool treeView = false, Func<UserStruct, bool> filter = null, bool summary = false, bool columns = false,
+            bool vacancies = false)
         {
             bool reuseRows = Organization != null && Organization != organization &&
                 Organization.DocumentId == organization.DocumentId && organization.DocumentId != Guid.Empty;
@@ -371,7 +372,8 @@ namespace StaffMap
             IEnumerable<UserStruct> Filtered(IEnumerable<UserStruct> users) =>
                 filter == null ? users : users.Where(filter);
             SetMembers(organization.Caption, Filtered(organization.oManagers).ToList(),
-                Filtered(organization.oReports).ToList(), Filtered(OrgLevelConstruction.UniqueMembers(organization)),
+                Filtered(organization.oReports).ToList(),
+                Filtered(OrgLevelConstruction.UniqueMembers(organization, vacancies: vacancies)),
                 summary, reuseRows, columns);
             NotesFooter.ItemsSource = organization.Notes;
             oOrgGrid.ToolTip = organization.DocumentId == Guid.Empty ? null :
@@ -379,7 +381,10 @@ namespace StaffMap
                     "Drag This Heading To Move The Organization And Its Subtree";
 
             int childCount = organization.oSubs.Count;
-            if (!columns && childCount > 0)
+            oHeadcount.ToolTip = vacancies ? "Vacant Positions, Including Nested Containers" :
+                "Unique People, Including Managers. Total Includes Nested Containers.";
+            if (vacancies) oHeadcount.Text = headcount == 1 ? "1 vacancy" : $"{headcount:N0} vacancies";
+            else if (!columns && childCount > 0)
             {
                 int direct = Filtered(OrgLevelConstruction.UniqueMembers(organization, false)).Count();
                 oHeadcount.Text = $"{direct:N0} This Level · {headcount:N0} Total";

@@ -51,8 +51,7 @@
             </DockPanel>
             <TextBlock x:Name="oHeadcount" Grid.Row="2" Grid.ColumnSpan="3" Visibility="Collapsed"
                        Margin="4,0" FontSize="11" Foreground="{DynamicResource ChartSecondaryTextBrush}"
-                       VerticalAlignment="Center" TextWrapping="Wrap"
-                       ToolTip="Unique People, Including Managers. Total Includes Nested Containers."/>
+                       VerticalAlignment="Center" TextWrapping="Wrap"/>
             <StackPanel x:Name="oContactTools" Grid.Row="2" Grid.Column="3" Grid.ColumnSpan="2"
                         Orientation="Horizontal" Visibility="{Binding Path=(local:UserStruct.ToolsVisible)}"
                         HorizontalAlignment="Right" VerticalAlignment="Center"

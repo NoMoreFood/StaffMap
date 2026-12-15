@@ -28,9 +28,9 @@ namespace StaffMap
                 {
                     ParentDepartment = parent, FontSize = FontSize, Margin = new Thickness(0)
                 };
-                card.SetOrganization(level, depth + 1 >= visibleLevels, filter: MatchesFilter, columns: true);
-                int? vacancies = filterOccupancy == VacantPositions ? CountedMembers(level).Count() : (int?)null;
-                card.PrepareRoster(overview, vacancies);
+                card.SetOrganization(level, depth + 1 >= visibleLevels, filter: MatchesFilter, columns: true,
+                    vacancies: filterOccupancy == VacantPositions);
+                card.PrepareRoster(overview);
                 return card;
             }
 
@@ -156,14 +156,8 @@ namespace StaffMap
             Grid.SetColumnSpan(element, span);
         }
 
-        internal void PrepareRoster(bool overview, int? vacancies)
+        internal void PrepareRoster(bool overview)
         {
-            if (vacancies.HasValue)
-            {
-                headcount = vacancies.Value;
-                oHeadcount.Text = headcount == 1 ? "1 vacancy" : $"{headcount:N0} vacancies";
-                oHeadcount.ToolTip = "Vacant Positions, Including Nested Containers";
-            }
             oOrgGrid.Margin = oOrgLevelLabel.Margin = oManagers.Margin = oHeadcount.Margin = new Thickness(0);
             oBranchButton.Style = (Style)FindResource("CardContactButton");
             oManagers.VerticalAlignment = VerticalAlignment.Center;
