@@ -231,8 +231,12 @@ internal static partial class StaffMapChecks
             ((ComboBox)department.FindName("oCurrentParent")).SelectedValue = operations;
             Require((Guid)((ComboBox)department.FindName("oParentDepartment")).SelectedValue == operations,
                 "Choosing a shared department's current parent changes its destination unexpectedly.");
+            var parent = (ComboBox)department.FindName("oParentDepartment");
+            parent.SelectedValue = engineering;
+            Require(!department.PrepareChange(),
+                "Moving a shared container onto another existing parent silently drops a placement.");
             ((ComboBox)department.FindName("oCurrentParent")).SelectedValue = engineering;
-            ((ComboBox)department.FindName("oParentDepartment")).SelectedValue = root;
+            parent.SelectedValue = root;
             SaveEntry(window, department);
             Require(window.Document.Departments.Single(item => item.Id == root).Children.Contains(platform) &&
                 window.Document.Departments.Single(item => item.Id == operations).Children.Contains(platform) &&
@@ -333,7 +337,7 @@ internal static partial class StaffMapChecks
             Company = "Northwind", Site = "Boston", Location = "Room 201", UserPrincipalName = "alee@example.test",
             SipAddress = "sip:alex@example.test", ManagerSourcePath = "CN=Manager,DC=example,DC=test"
         };
-        int uiThread = Thread.CurrentThread.ManagedThreadId;
+        int uiThread = Environment.CurrentManagedThreadId;
         int searches = 0;
         int reads = 0;
         var matches = new[]
@@ -343,14 +347,14 @@ internal static partial class StaffMapChecks
         };
         form.FindDirectoryUsers = (query, email) =>
         {
-            Require(Thread.CurrentThread.ManagedThreadId != uiThread && query == (email ? user.Email : "Alex"),
+            Require(Environment.CurrentManagedThreadId != uiThread && query == (email ? user.Email : "Alex"),
                 "Directory search blocks the UI thread or uses the wrong input field.");
             searches++;
             return email ? matches.Take(1).ToArray() : matches;
         };
         form.ReadDirectoryUser = path =>
         {
-            Require(Thread.CurrentThread.ManagedThreadId != uiThread && path == "LDAP://Alex",
+            Require(Environment.CurrentManagedThreadId != uiThread && path == "LDAP://Alex",
                 "The selected directory record is loaded on the UI thread or has the wrong path.");
             reads++;
             return user;
@@ -438,7 +442,7 @@ internal static partial class StaffMapChecks
             name.Text = "Another Person";
             email.Text = "another@example.test";
             ((TextBox)form.FindName("oTelephone")).Text = "555-0150";
-            form.FindDirectoryUsers = (query, byEmail) => new KeyValuePair<string, string>[0];
+            form.FindDirectoryUsers = (query, byEmail) => Array.Empty<KeyValuePair<string, string>>();
             Complete(form.LookupUserAsync(true));
             Require(name.Text == "Another Person" && choices.Items.Count == 0 && save.IsEnabled &&
                 ((TextBlock)form.FindName("oDirectoryStatus")).Text.Contains("No matching"),

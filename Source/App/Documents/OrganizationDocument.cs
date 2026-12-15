@@ -573,14 +573,20 @@ namespace StaffMap
             return true;
         }
 
+        // Blank controls can represent missing values. Normalize only text the user changed.
+        private static string Edited(string previous, string value) =>
+            (previous ?? "") == value ? previous : value?.Trim();
+
         internal bool SaveDepartment(Guid id, string name, string notes, Guid? parentId, Guid? sourceParentId)
         {
-            name = (name ?? "").Trim();
-            if (name.Length == 0) throw new InvalidOperationException("Enter a container name.");
             var department = Departments.FirstOrDefault(item => item.Id == id);
+            name = Edited(department?.Name, name);
+            if (string.IsNullOrWhiteSpace(name)) throw new InvalidOperationException("Enter a container name.");
             var parent = parentId.HasValue ? Departments.FirstOrDefault(item => item.Id == parentId) : null;
             if (id == RootDepartmentId)
-                Name = name;
+            {
+                if (department.Name != name) Name = name;
+            }
             else if (parent == null) throw new InvalidOperationException("Choose a parent container.");
             else if (department == null)
             {
@@ -588,19 +594,8 @@ namespace StaffMap
                 Departments.Add(department);
                 parent.Children.Add(id);
             }
-            else
-            {
-                var source = Departments.FirstOrDefault(item => item.Id == sourceParentId);
-                if (source == null || !source.Children.Contains(id))
-                    throw new InvalidOperationException("Choose the current parent container.");
-                if (source.Id != parent.Id)
-                {
-                    if (DepartmentSubtreeIds(id).Contains(parent.Id))
-                        throw new InvalidOperationException("A container cannot be placed inside its own subtree.");
-                    source.Children.Remove(id);
-                    if (!parent.Children.Contains(id)) parent.Children.Add(id);
-                }
-            }
+            else if (sourceParentId != parent.Id)
+                MoveDepartment(id, sourceParentId ?? Guid.Empty, parent.Id, null);
             department.Name = name;
             department.NotesText = notes;
             Validate();
@@ -633,7 +628,7 @@ namespace StaffMap
             if (person != null && string.IsNullOrWhiteSpace(person.Name))
                 throw new InvalidOperationException("Enter the person's name.");
             if (person != null && !string.IsNullOrWhiteSpace(person.Email) &&
-                UserStruct.ValidateAddress(person.Email).Length == 0)
+                UserStruct.ValidateAddress(person.Email.Trim()).Length == 0)
                 throw new InvalidOperationException("Enter a valid email address, or leave it blank.");
 
             var position = Positions.FirstOrDefault(item => item.Id == edited.Id);
@@ -670,27 +665,30 @@ namespace StaffMap
                     };
                     People.Add(occupant);
                 }
-                occupant.Name = person.Name.Trim();
-                occupant.DisplayName = string.IsNullOrWhiteSpace(person.DisplayName) ?
-                    occupant.Name : person.DisplayName.Trim();
-                occupant.Email = person.Email;
-                occupant.Telephone = person.Telephone;
-                occupant.Company = person.Company;
-                occupant.Site = person.Site;
-                occupant.Location = person.Location;
-                occupant.UserPrincipalName = person.UserPrincipalName;
-                occupant.SipAddress = person.SipAddress;
+                occupant.Name = Edited(occupant.Name, person.Name);
+                if (!string.IsNullOrWhiteSpace(person.DisplayName))
+                    occupant.DisplayName = Edited(occupant.DisplayName, person.DisplayName);
+                else if (previousPerson != person.Id || !string.IsNullOrWhiteSpace(occupant.DisplayName))
+                    occupant.DisplayName = occupant.Name;
+                occupant.Email = Edited(occupant.Email, person.Email);
+                occupant.Telephone = Edited(occupant.Telephone, person.Telephone);
+                occupant.Company = Edited(occupant.Company, person.Company);
+                occupant.Site = Edited(occupant.Site, person.Site);
+                occupant.Location = Edited(occupant.Location, person.Location);
+                occupant.UserPrincipalName = Edited(occupant.UserPrincipalName, person.UserPrincipalName);
+                occupant.SipAddress = Edited(occupant.SipAddress, person.SipAddress);
             }
+
             // The directory manager belongs to the occupant. The chart's reporting line belongs to the job.
-            if (person == null) position.SourceManagerPath = "";
-            else if (previousPerson != person.Id) position.SourceManagerPath = edited.SourceManagerPath;
             position.PersonId = person?.Id;
-            position.Title = (edited.Title ?? "").Trim();
+            if (previousPerson != position.PersonId)
+            {
+                position.SourceManagerPath = person == null ? "" : edited.SourceManagerPath;
+                if (previousPerson.HasValue) People.RemoveAll(item => item.Id == previousPerson);
+            }
+            position.Title = Edited(position.Title, edited.Title);
             position.ManagerPositionId = edited.ManagerPositionId;
             position.SecondaryManagerPositionIds = edited.SecondaryManagerPositionIds.ToList();
-            if (previousPerson.HasValue && previousPerson != position.PersonId &&
-                !Positions.Any(item => item.PersonId == previousPerson))
-                People.RemoveAll(item => item.Id == previousPerson);
             (departmentManager ? department.Members : department.Managers).Remove(position.Id);
             var placement = departmentManager ? department.Managers : department.Members;
             if (!placement.Contains(position.Id)) placement.Add(position.Id);
@@ -743,7 +741,6 @@ namespace StaffMap
             }
             foreach (var position in Positions)
             {
-                if (people.Count > 0 && position.PersonId is Guid person) people.Remove(person);
                 if (position.ManagerPositionId.HasValue && ids.Contains(position.ManagerPositionId.Value))
                     position.ManagerPositionId = null;
                 position.SecondaryManagerPositionIds.RemoveAll(removed);

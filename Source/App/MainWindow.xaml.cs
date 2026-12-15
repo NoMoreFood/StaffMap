@@ -376,7 +376,7 @@ namespace StaffMap
             try
             {
                 var imports = new JavaScriptSerializer().Deserialize<RecentImport[]>(json ?? "[]");
-                foreach (var item in imports ?? new RecentImport[0])
+                foreach (var item in imports ?? Array.Empty<RecentImport>())
                 {
                     if (item == null) continue;
                     if (item.CsvPath != null)

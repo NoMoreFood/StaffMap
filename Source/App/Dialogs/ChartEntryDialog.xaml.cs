@@ -92,9 +92,12 @@ namespace StaffMap
             oManager.SelectedValue = position?.ManagerPositionId ?? Guid.Empty;
             oSecondaryManagers.ItemsSource = managers;
             if (position?.SecondaryManagerPositionIds.Count > 0)
-                foreach (var choice in managers)
-                    if (position.SecondaryManagerPositionIds.Contains(choice.Id))
-                        oSecondaryManagers.SelectedItems.Add(choice);
+            {
+                // Keep the chart's dotted-line order independent of the alphabetized picker.
+                var choices = managers.ToDictionary(choice => choice.Id);
+                foreach (Guid id in position.SecondaryManagerPositionIds)
+                    oSecondaryManagers.SelectedItems.Add(choices[id]);
+            }
 
             oPersonName.Text = occupant?.Name ?? "";
             oDisplayName.Text = occupant?.DisplayName == occupant?.Name ? "" : occupant?.DisplayName ?? "";
@@ -343,10 +346,10 @@ namespace StaffMap
                     {
                         Id = occupant?.Id ?? Guid.NewGuid(), Name = oPersonName.Text,
                         DirectoryId = resolved?.DirectoryId ?? Guid.Empty, SourcePath = resolved?.SourcePath ?? "",
-                        DisplayName = oDisplayName.Text, Email = oEmail.Text.Trim(),
-                        Telephone = oTelephone.Text.Trim(), EmployeeNumber = resolved?.EmployeeNumber,
-                        Company = oCompany.Text.Trim(), Site = oSite.Text.Trim(), Location = oLocation.Text.Trim(),
-                        UserPrincipalName = oSignIn.Text.Trim(), SipAddress = oChat.Text.Trim(),
+                        DisplayName = oDisplayName.Text, Email = oEmail.Text,
+                        Telephone = oTelephone.Text, EmployeeNumber = resolved?.EmployeeNumber,
+                        Company = oCompany.Text, Site = oSite.Text, Location = oLocation.Text,
+                        UserPrincipalName = oSignIn.Text, SipAddress = oChat.Text,
                         AdditionalAttributes = resolved?.AdditionalAttributes
                     };
                     bool departmentManager = oDepartmentManager.IsChecked == true;
@@ -358,7 +361,7 @@ namespace StaffMap
                 byte[] before = OrganizationFile.Serialize(document);
                 var preview = OrganizationFile.Deserialize(before);
                 Change(preview);
-                if (OrganizationFile.MatchesSnapshot(preview, before)) Change = candidate => false;
+                if (OrganizationFile.MatchesSnapshot(preview, before)) Change = null;
                 oError.Visibility = Visibility.Collapsed;
                 return true;
             }

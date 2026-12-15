@@ -48,7 +48,7 @@ internal static partial class StaffMapChecks
         {
             new OrganizationPerson { Name = "Primary Manager", Company = "Acme", Site = "London" },
             new OrganizationPerson { Name = "Project Manager", Company = "Acme", Site = "Boston" },
-            new OrganizationPerson { Name = "Developer", Company = "Acme", Site = "London" }
+            new OrganizationPerson { Name = "Developer", Company = "Acme", Site = "London", Telephone = null }
         };
         document.People.AddRange(people);
         var primary = new OrganizationPosition { PersonId = people[0].Id, Title = "Director" };
@@ -161,7 +161,12 @@ internal static partial class StaffMapChecks
                 window.Document.Positions.Single(item => item.Id == report.Id), false);
             Require(((ListBox)dialog.FindName("oSecondaryManagers")).SelectedItems.Count == 1 && dialog.PrepareChange(),
                 "The position editor does not retain dotted-line managers.");
+            var untouched = window.SaveEntryAsync(dialog);
+            Complete(untouched);
             dialog.Close();
+            var developer = window.Document.People.Single(item => item.Id == people[2].Id);
+            Require(!untouched.Result && developer.DisplayName == "" && developer.Telephone == null,
+                "Saving an untouched position rewrites optional fields and creates a spurious edit.");
             Render(content, System.IO.Path.Combine(output, "Dotted-Line-Reporting.png"), 144);
 
             // Filters must affect visible rows, search, and metrics without changing saved organization data.

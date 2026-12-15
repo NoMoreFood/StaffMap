@@ -16,7 +16,7 @@ internal static partial class StaffMapChecks
         var document = OrganizationDocument.Create();
         document.Name = "Research, \"Design\"\r\nRenée 李";
         var root = document.Departments[0];
-        root.Name = document.Name;
+        root.Name = "Research Team ";
         root.DirectoryId = Guid.NewGuid();
         var operations = new OrganizationDepartment { Name = "Operations", DirectoryId = Guid.NewGuid() };
         var shared = new OrganizationDepartment { Name = "Shared Services", DirectoryId = Guid.NewGuid() };
@@ -37,7 +37,10 @@ internal static partial class StaffMapChecks
         document.People.AddRange(new[] { leader, worker, new OrganizationPerson { Name = "Unassigned" } });
         var chief = new OrganizationPosition { Title = "Director", PersonId = leader.Id };
         var job = new OrganizationPosition { Title = "Designer", PersonId = worker.Id, ManagerPositionId = chief.Id };
-        var vacancy = new OrganizationPosition { Title = "Advisor", ManagerPositionId = chief.Id };
+        var vacancy = new OrganizationPosition
+        {
+            Title = "Advisor", ManagerPositionId = chief.Id, SourceManagerPath = "CN=Director"
+        };
         job.SecondaryManagerPositionIds.Add(vacancy.Id);
         document.Positions.AddRange(new[] { chief, job, vacancy });
         root.Managers.Add(chief.Id);
@@ -261,6 +264,19 @@ internal static partial class StaffMapChecks
             Require(imported.Result && window.DocumentDirty &&
                 OrganizationComparison.Compare(document, window.Document).Count == 0,
                 "Accepted CSV does not open the validated organization as an unsaved project.");
+            var root = window.Document.Departments.Single(item => item.Id == window.Document.RootDepartmentId);
+            var editor = new ChartEntryDialog(window.Document, root.Id, root);
+            ((TextBox)editor.FindName("oNotes")).Text = "Planning";
+            SaveEntry(window, editor);
+            Require(window.Document.Name == document.Name && window.Document.Departments[0].Name == root.Name &&
+                window.Document.Departments[0].Notes.Single() == "Planning",
+                "Editing the root's notes overwrites a name imported from CSV.");
+            var vacancy = window.Document.Positions.Single(item => !item.PersonId.HasValue);
+            var department = window.Document.Departments.Single(item => item.Managers.Contains(vacancy.Id));
+            editor = new ChartEntryDialog(window.Document, department.Id, vacancy, true);
+            Require(editor.PrepareChange() && editor.Change == null,
+                "Saving an untouched CSV vacancy changes its directory manager path.");
+            editor.Close();
             foreach (string theme in new[] { "Light", "Dark" })
             {
                 AppTheme.Apply(theme, false, false);
