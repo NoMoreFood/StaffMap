@@ -211,7 +211,7 @@
                                         Checked="Layout_Selected" Unchecked="Layout_Selected"/>
                     <RibbonToggleButton x:Name="oLayoutOverview" Label="Overview" Tag="TeamOverview"
                                         ToolTipTitle="Team Overview" LargeImageSource="{local:FontGlyph &#xE902;}"
-                                        ToolTipDescription="Select Focus or a team count to see employees."
+                                        ToolTipDescription="Use the magnifying glass or a team count to see employees."
                                         Checked="Layout_Selected" Unchecked="Layout_Selected"/>
                     <RibbonCheckBox x:Name="oAutoLayout" Label="Auto" Tag="Automatic" IsChecked="True"
                                     Checked="Layout_Selected" ToolTipTitle="Automatic Layout"

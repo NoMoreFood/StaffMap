@@ -66,10 +66,10 @@ internal static partial class StaffMapChecks
                     surface.Color.R > 200 && text.Color.R < 80), "Text and surfaces do not follow the selected theme.");
                 ((TextBox)window.FindName("oSearch")).Clear();
             }
-            var card = Descendants<OrgLevelControl>(canvas).First(item =>
+            var card = Descendants<OrgLevelControl>(canvas).First(item => item.ParentDepartment != null &&
                 item.Organization.oSubs.Count > 0 && ((Button)item.FindName("oEmailButton")).IsVisible &&
                 ((Button)item.FindName("oMessageButton")).IsVisible);
-            foreach (string name in new[] { "oMessageButton", "oEmailButton", "oBranchButton" })
+            foreach (string name in new[] { "oMessageButton", "oEmailButton", "oBranchButton", "oFocusButton" })
             {
                 var button = (Button)card.FindName(name);
                 var icon = Descendants<System.Windows.Shapes.Path>(button).SingleOrDefault();

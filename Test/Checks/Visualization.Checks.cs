@@ -228,6 +228,16 @@ internal static partial class StaffMapChecks
                 "Person focus does not follow search or treats a secondary manager as the primary manager.");
             ((TextBox)window.FindName("oSearch")).Clear();
 
+            // The magnifying glass identifies its target and moves focus to that person.
+            var focus = Descendants<Button>(canvas).Single(button =>
+                AutomationProperties.GetName(button) == "Focus On " + alice.DisplayName);
+            Require(focus.IsVisible && focus.ToolTip != null &&
+                Descendants<System.Windows.Shapes.Path>(focus).Any(icon => icon.IsVisible && icon.ActualWidth > 0),
+                "The person focus icon or its tooltip is missing.");
+            focus.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, focus));
+            Require(((UserStruct)picker.SelectedItem).PositionId == alicePosition,
+                "The person focus icon did not select the manager.");
+
             foreach (string style in new[] { "Treemap", "Sunburst", "Matrix", "RadialTree" })
             {
                 Select(style);

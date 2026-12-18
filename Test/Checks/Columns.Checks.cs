@@ -101,8 +101,9 @@ internal static partial class StaffMapChecks
                 var badge = (Button)team.FindName("oFocusButton");
                 var bounds = new Rect(badge.TranslatePoint(new Point(), line), badge.RenderSize);
                 double rightEdge = badge.TranslatePoint(new Point(badge.ActualWidth, 0), team).X;
-                Require(badge.IsVisible && team.ActualWidth - rightEdge <= 1 && !segments.Any(bounds.IntersectsWith),
-                    "A team badge is misplaced or crossed by a dotted reporting line.");
+                Require(badge.IsVisible && team.ActualWidth - rightEdge <= 1 && !segments.Any(bounds.IntersectsWith) &&
+                    Descendants<TextBlock>(badge).Any(label => label.Text.StartsWith((string)badge.Content)),
+                    "A team badge is missing its count, misplaced or crossed by a dotted reporting line.");
             }
             Render(content, Path.Combine(output, "DepartmentColumns.png"), 144);
 

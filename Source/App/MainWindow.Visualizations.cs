@@ -163,11 +163,18 @@ namespace StaffMap
             content.Children.Add(person);
             var focus = new Button
             {
-                Content = selected ? "Selected Person" : "Focus", IsEnabled = !selected,
-                HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(4, 8, 4, 0)
+                IsEnabled = !selected, HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(4, 8, 4, 0)
             };
-            AutomationProperties.SetName(focus, "Focus On " + user.NameText);
-            focus.Click += (sender, args) => FocusVisualizationPerson(user);
+            if (selected) focus.Content = "Selected Person";
+            else
+            {
+                focus.Style = (Style)FindResource("FocusButton");
+                string action = "Focus On " + user.NameText;
+                focus.ToolTip = action;
+                AutomationProperties.SetName(focus, action);
+                focus.Click += (sender, args) => FocusVisualizationPerson(user);
+            }
             content.Children.Add(focus);
             var card = new Border
             {

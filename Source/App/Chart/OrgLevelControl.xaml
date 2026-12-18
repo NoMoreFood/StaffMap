@@ -31,8 +31,8 @@
                            TextWrapping="Wrap" MaxWidth="320" HorizontalAlignment="Left"
                            VerticalAlignment="Center" Margin="4"/>
             </Grid>
-            <Button x:Name="oFocusButton" Grid.Column="3" Content="Focus" Visibility="Collapsed"
-                    Click="Focus_Click" Margin="6,0,0,0" Padding="6,2" VerticalAlignment="Center"
+            <Button x:Name="oFocusButton" Grid.Column="3" Style="{StaticResource FocusButton}" Visibility="Collapsed"
+                    Click="Focus_Click" Margin="6,0,0,0" VerticalAlignment="Center"
                     ToolTip="Focus On This Container" AutomationProperties.Name="Focus On This Container"/>
             <Button x:Name="oBranchButton" Grid.Column="4" Visibility="Collapsed" Click="Branch_Click"
                     Style="{StaticResource ContactToolButton}" Margin="4,0,0,0">

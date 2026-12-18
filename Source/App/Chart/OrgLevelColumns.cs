@@ -241,9 +241,6 @@ namespace StaffMap
             double margin = overview ? 14 : 11;
             oFocusButton.HorizontalAlignment = HorizontalAlignment.Right;
             oFocusButton.SetResourceReference(ForegroundProperty, accent);
-            oFocusButton.FontWeight = FontWeights.SemiBold;
-            oFocusButton.BorderThickness = new Thickness(0);
-            oFocusButton.Cursor = System.Windows.Input.Cursors.Hand;
             if (depth == 1)
             {
                 // Keep each department's total and Focus action visible even when the branch is collapsed.
@@ -262,9 +259,8 @@ namespace StaffMap
                 Place(oManagers, 1, 0, 2);
                 Place(oContactTools, 1, 2);
                 Place(oFocusButton, 1, 3, 2);
-                oFocusButton.Padding = new Thickness(5, 1, 5, 1);
-                oFocusButton.Background = Brushes.Transparent;
-                oFocusButton.Content = "Focus  ›";
+                oFocusButton.Width = oFocusButton.Height = 20;
+                oFocusButton.Padding = new Thickness(2);
                 return;
             }
 
@@ -279,6 +275,10 @@ namespace StaffMap
             oOrgLevelLabel.FontSize = FontSize + (overview ? 2 : 1);
             oOrgLevelLabel.FontWeight = FontWeights.Bold;
             oHeadcount.Visibility = Visibility.Collapsed;
+            oFocusButton.ClearValue(StyleProperty);
+            oFocusButton.FontWeight = FontWeights.SemiBold;
+            oFocusButton.BorderThickness = new Thickness(0);
+            oFocusButton.Cursor = System.Windows.Input.Cursors.Hand;
             oFocusButton.Content = headcount.ToString("N0");
             oFocusButton.ContentStringFormat = "{0} ›";
             oFocusButton.MinWidth = Math.Ceiling(FontSize * 2.65);
