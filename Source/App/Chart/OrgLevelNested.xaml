@@ -5,12 +5,20 @@
              HorizontalAlignment="Left" VerticalAlignment="Top">
     <Border x:Name="oMainBorder" BorderBrush="{DynamicResource ChartBorderBrush}" BorderThickness="1"
             CornerRadius="8" Padding="6">
-        <StackPanel>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="oGroupWidth" Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
             <local:OrgLevelControl x:Name="OrgLevel" BorderColor="Transparent" Background="Transparent" Margin="0"/>
-            <StackPanel x:Name="oStack"/>
-            <ItemsControl x:Name="oNotes" Style="{StaticResource ContainerNotes}" Margin="13,6,13,6"
+            <StackPanel x:Name="oStack" Grid.Row="1"/>
+            <ItemsControl x:Name="oNotes" Grid.Row="2" Style="{StaticResource ContainerNotes}" Margin="13,6,13,6"
                           FontSize="{Binding FontSize, ElementName=OrgLevel}"
                           ContextMenu="{Binding ContextMenu, ElementName=OrgLevel}"/>
-        </StackPanel>
+        </Grid>
     </Border>
 </UserControl>

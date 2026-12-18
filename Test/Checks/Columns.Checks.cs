@@ -203,7 +203,7 @@ internal static partial class StaffMapChecks
             Require(overview.IsChecked == true && Descendants<OrgIndividual>(canvas).Count() == 31,
                 "Enabling Auto did not choose the layout for the open organization.");
 
-            // A wide right-hand report and long manager titles must fit without widening every department.
+            // A wide right-hand report and long manager titles set the width for all departments.
             var wide = ExampleChart(2, 3, false);
             var wideTeam = wide.Departments.Single(item => item.Name == "Team 1.1");
             wideTeam.Name = "Application Infrastructure and International Engineering Support Services";
@@ -224,9 +224,8 @@ internal static partial class StaffMapChecks
                 layout.IsChecked = true;
                 Layout(content, window.Width, window.Height);
                 var heading = (TextBlock)Card(wideTeam.Name).FindName("oOrgLevelLabel");
-                Require(heading.ActualHeight > 2 * heading.FontSize &&
-                    Card("Department 1").ActualWidth > Card("Department 2").ActualWidth,
-                    "A long group name cannot wrap or a single long field widens unrelated columns.");
+                Require(heading.ActualHeight > 2 * heading.FontSize, "A long group name cannot wrap.");
+                CheckGroupWidths(canvas, layout.Name);
                 foreach (var department in new[] { Card("Department 1"), Card("Department 2") })
                 {
                     var center = new Point(department.ActualWidth / 2, 0);

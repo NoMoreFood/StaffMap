@@ -616,6 +616,19 @@ internal static partial class StaffMapChecks
         window.Close();
     }
 
+    private static void CheckGroupWidths(Canvas canvas, string style)
+    {
+        // A shared department can appear under different parents and at different depths.
+        int Depth(OrgLevelControl card) => card.ParentDepartment == null ? 0 : Depth(card.ParentDepartment) + 1;
+        foreach (var level in Descendants<OrgLevelControl>(canvas).GroupBy(Depth))
+        {
+            double widest = level.Max(card => card.ActualWidth);
+            double narrowest = level.Min(card => card.ActualWidth);
+            Require(narrowest > 0 && widest - narrowest <= 1,
+                $"{style} group widths at level {level.Key} range from {narrowest:F1} to {widest:F1}.");
+        }
+    }
+
     private static void CheckOrganizationSpacing(MainWindow window, string style, double width, double height)
     {
         var spacing = (ComboBox)window.FindName("oOrganizationSpacing");
@@ -629,6 +642,7 @@ internal static partial class StaffMapChecks
         {
             spacing.SelectedItem = scale;
             Layout((FrameworkElement)window.Content, width, height);
+            CheckGroupWidths(canvas, style);
             var bounds = VisualTreeHelper.GetDescendantBounds(canvas);
             double widthChange = bounds.Width - baseline.Width;
             double heightChange = bounds.Height - baseline.Height;

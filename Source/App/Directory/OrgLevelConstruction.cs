@@ -675,7 +675,7 @@ namespace StaffMap
             control.ParentDepartment = parentNode?.Item;
             control.SetOrganization(parent, visibleLevels <= 1, treeView: true, filter: filter, summary: summary,
                 vacancies: vacancies);
-            var node = new TreeNodeModel<OrgLevelControl>(control);
+            var node = new TreeNodeModel<OrgLevelControl>(control) { Y = parentNode == null ? 0 : parentNode.Y + 1 };
             nodes.Add(node);
             if (!parent.IsCollapsed && visibleLevels > 1)
                 foreach (OrgLevel child in parent.oSubs)
@@ -721,31 +721,36 @@ namespace StaffMap
             if (paired) levelSpacing *= 2.0 / 3;
             var available = new Size(double.PositiveInfinity, double.PositiveInfinity);
 
-            // The top-down tree packs branches using the measured edges of their visible cards.
-            if (reuseCards) SetCardOrder(canvas.Children, nodes.Select(node => node.Item).ToArray());
-            else foreach (var node in nodes) canvas.Children.Add(node.Item);
-            if (paired && reuseCards)
+            // Clear assigned widths so a level can shrink when its widest content moves.
+            if (reuseCards)
+            {
+                SetCardOrder(canvas.Children, nodes.Select(node => node.Item).ToArray());
                 foreach (var node in nodes) node.Item.Width = double.NaN;
+            }
+            else foreach (var node in nodes) canvas.Children.Add(node.Item);
             canvas.UpdateLayout();
             foreach (var node in nodes)
             {
                 node.Item.Measure(available);
-                node.Width = horizontal || radial ? 0 : node.Item.DesiredSize.Width;
                 node.PairedLeafGap = paired && node.Children.Count >= 2 &&
                     node.Children.TrueForAll(child => child.Children.Count == 0) ?
                     (double?)(2 * siblingSpacing + horizontalSpacing) : null;
             }
 
-            // Use the widest visible leaf across all branches and measure its peers at that width before packing.
-            if (paired)
+            // Size by hierarchy level before packing. Paired leaves share a width even across different levels.
+            var leafLevels = paired ? new HashSet<int>(nodes.Where(node => node.Children.Count == 0)
+                .Select(node => node.Y)) : null;
+            foreach (var level in nodes.GroupBy(node => leafLevels?.Contains(node.Y) == true ? -1 : node.Y))
             {
-                var leaves = nodes.Where(node => node.Children.Count == 0).ToArray();
-                double width = leaves.Max(leaf => leaf.Width);
-                foreach (var leaf in leaves)
+                double width = level.Max(node => node.Item.DesiredSize.Width);
+                foreach (var node in level)
                 {
-                    leaf.Item.Width = width;
-                    leaf.Item.Measure(available);
-                    leaf.Width = leaf.Item.DesiredSize.Width;
+                    if (node.Item.DesiredSize.Width < width)
+                    {
+                        node.Item.Width = width;
+                        node.Item.Measure(available);
+                    }
+                    node.Width = horizontal || radial ? 0 : node.Item.DesiredSize.Width;
                 }
             }
             TreeHelpers<OrgLevelControl>.CalculateNodePositions(nodes[0], horizontal || radial ? 1 : horizontalSpacing);
@@ -905,11 +910,16 @@ namespace StaffMap
             var childOrientation = parent.DepthBelow <= 1 ? orientation :
                 (orientation == Orientation.Vertical ? Orientation.Horizontal : Orientation.Vertical);
             var control = existing ?? new OrgLevelNested(childOrientation);
+
+            // Share the full nested width, including subgroups and notes, across branches at each depth.
+            if (level == 0) Grid.SetIsSharedSizeScope(control, true);
+            else control.oGroupWidth.SharedSizeGroup = "Level" + level;
             control.Margin = new Thickness(6 * spacingScale);
             control.oStack.Orientation = childOrientation;
             control.OrgLevel.ParentDepartment = parentControl;
             control.OrgLevel.SetOrganization(parent, visibleLevels <= 1, filter: filter, vacancies: vacancies);
             control.oMainBorder.SetResourceReference(Border.BackgroundProperty, "ChartLevel" + level % 4 + "Brush");
+
             // Match siblings by department so expanding or pruning one branch leaves the others attached.
             var children = control.oStack.Children;
             int count = parent.IsCollapsed || visibleLevels <= 1 ? 0 : parent.oSubs.Count;

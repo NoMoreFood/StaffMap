@@ -508,6 +508,7 @@ internal static partial class StaffMapChecks
             return true;
         }));
         var all = canvas.Children.OfType<OrgLevelControl>().ToArray();
+        CheckGroupWidths(canvas, "PairedLeafTree");
         var design = all.Single(card => card.Organization.Description == "Design");
         var topic = Bounds(all.Single(card => card.ParentDepartment == design));
         var upper = Bounds(design);

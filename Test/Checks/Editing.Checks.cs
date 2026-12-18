@@ -177,6 +177,7 @@ internal static partial class StaffMapChecks
                     "A subtree move loses its descendants, people, vacant positions, or new reporting manager.");
                 DrainPresenceEvents();
                 window.UpdateLayout();
+                CheckGroupWidths(canvas, layout);
                 var viewport = (ScrollViewer)window.FindName("oScrollViewer");
                 Require(Descendants<OrgLevelControl>(canvas).Any(card => card.TransformToAncestor(viewport)
                     .TransformBounds(new Rect(card.RenderSize)).IntersectsWith(new Rect(viewport.RenderSize))),

@@ -3,6 +3,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Media;
@@ -35,7 +36,7 @@ namespace StaffMap
                 return card;
             }
 
-            // Each department grows to fit its own headings and rosters.
+            // Keep the root independent of the shared department width.
             var top = Card(root, null, 0);
             top.FormatRoot(minimumWidth, overview);
             chart.Children.Add(top);
@@ -51,9 +52,9 @@ namespace StaffMap
             double length = Math.Round((overview ? 32 : 22) * spacing);
             var links = new Canvas { Height = length, IsHitTestVisible = false };
             chart.Children.Add(links);
-            var departments = new StackPanel
+            var departments = new UniformGrid
             {
-                Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center
+                Rows = 1, Columns = columns, HorizontalAlignment = HorizontalAlignment.Center
             };
             chart.Children.Add(departments);
 
@@ -67,7 +68,7 @@ namespace StaffMap
                 {
                     MinWidth = minimumWidth, Child = stack, VerticalAlignment = VerticalAlignment.Top,
                     CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(1),
-                    Margin = new Thickness(index == 0 ? 0 : gap, 0, 0, 0)
+                    Margin = new Thickness(gap / 2, 0, gap / 2, 0)
                 };
                 column.SetResourceReference(Border.BackgroundProperty, "ChartSurfaceBrush");
                 column.SetResourceReference(Border.BorderBrushProperty, "ChartBorderBrush");
@@ -88,7 +89,7 @@ namespace StaffMap
                 for (int child = 0; child < inColumn; child++) AddBranch(root.oSubs[nextChild++], top, 1);
             }
 
-            // Use the arranged centers so unequal columns and a wider root keep their connectors aligned.
+            // Use the arranged centers so a wider root and rounded spacing keep their connectors aligned.
             chart.UpdateLayout();
             double Center(FrameworkElement item) => item.TranslatePoint(new Point(item.ActualWidth / 2, 0), links).X;
             void Connect(double x1, double y1, double x2, double y2)

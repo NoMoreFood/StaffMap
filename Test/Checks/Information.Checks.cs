@@ -244,7 +244,7 @@ internal static partial class StaffMapChecks
                 Require((original.TranslatePoint(InCard(original), viewport) - Center()).Length < 2,
                     style + " could not pan to the test card.");
 
-                // The wider sibling stays in the chart while this shared occurrence shrinks and grows.
+                // Keep the same occurrence centered while the widest field changes across branches.
                 foreach (bool show in new[] { false, true, false })
                 {
                     location.IsChecked = show;
@@ -255,6 +255,7 @@ internal static partial class StaffMapChecks
                     if (people)
                         Require(show ? Math.Abs(card.ActualHeight - height) < 2 : card.ActualHeight < height - 5,
                             $"{style} did not resize the person card vertically when Location changed.");
+                    else CheckGroupWidths(canvas, style);
                     Require((show ? Math.Abs(width - card.ActualWidth) < 2 : card.ActualWidth < width - 20) &&
                         zoom.Value == 1.6 && drift < 2,
                         $"{style} reflowed from {width:F1} to {card.ActualWidth:F1} at zoom {zoom.Value:F2} " +
