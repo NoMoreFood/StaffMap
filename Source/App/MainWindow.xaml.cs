@@ -161,6 +161,7 @@ namespace StaffMap
                 oContactDetails.DataContext = null;
             };
             Loaded += MainWindow_Loaded;
+            oChartArea.SizeChanged += (sender, args) => oMetricsPanel.MaxWidth = Math.Floor(args.NewSize.Width / 2);
             SizeChanged += Window_SizeChanged;
             Closed += (sender, args) =>
             {
@@ -506,7 +507,7 @@ namespace StaffMap
                 Canvas.SetLeft(root, 0);
                 Canvas.SetTop(root, 0);
             }
-            else if (columns) oCanvas.Children.Add(RenderColumns(spacingScale));
+            else if (columns) RenderColumns(spacingScale);
             else RenderVisualization(style);
 
             // Reserve panning space once so fitting never moves or rounds the chart's elements again.
@@ -521,7 +522,10 @@ namespace StaffMap
                 if (entries?.Length > 0)
                 {
                     var legend = (FrameworkElement)((DataTemplate)FindResource("AnnotationLegend")).LoadContent();
-                    legend.DataContext = entries;
+                    legend.DataContext = entries.Select(entry => new
+                    {
+                        Key = DisplayNameRules.SingleLine(entry.Key), Value = DisplayNameRules.SingleLine(entry.Value)
+                    });
                     Canvas.SetLeft(legend, bounds.Left);
                     Canvas.SetTop(legend, bounds.Bottom + 24);
                     oCanvas.Children.Add(legend);

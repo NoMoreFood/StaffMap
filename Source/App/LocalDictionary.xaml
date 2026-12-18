@@ -75,7 +75,6 @@
     <Style x:Key="ContainerNotes" TargetType="ItemsControl">
         <Setter Property="HorizontalAlignment" Value="Left"/>
         <Setter Property="Margin" Value="4,6,4,0"/>
-        <Setter Property="MaxWidth" Value="320"/>
         <Setter Property="Foreground" Value="{DynamicResource ChartSecondaryTextBrush}"/>
         <Setter Property="AutomationProperties.Name" Value="Container Notes"/>
         <Setter Property="ItemTemplate">
@@ -83,7 +82,7 @@
                 <DataTemplate>
                     <DockPanel Margin="0,1">
                         <TextBlock DockPanel.Dock="Left" Text="•" Margin="0,0,5,0"/>
-                        <TextBlock Text="{Binding}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding}"/>
                     </DockPanel>
                 </DataTemplate>
             </Setter.Value>

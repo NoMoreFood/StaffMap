@@ -56,7 +56,7 @@
         </DataTemplate>
         <DataTemplate x:Key="AnnotationLegend">
             <Border BorderBrush="{DynamicResource ChartBorderBrush}" BorderThickness="1" CornerRadius="6"
-                    Background="{DynamicResource ChartSurfaceBrush}" Padding="12" MaxWidth="480"
+                    Background="{DynamicResource ChartSurfaceBrush}" Padding="12"
                     TextElement.FontSize="12" AutomationProperties.Name="Legend">
                 <StackPanel Grid.IsSharedSizeScope="True">
                     <TextBlock Text="Legend" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,6"/>
@@ -68,9 +68,9 @@
                                         <ColumnDefinition Width="Auto" SharedSizeGroup="Annotation"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding Key}" FontWeight="SemiBold" TextWrapping="Wrap"
-                                               MinWidth="32" MaxWidth="120" Margin="0,0,12,0"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Key}" FontWeight="SemiBold"
+                                               MinWidth="32" Margin="0,0,12,0"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Value}"/>
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -529,20 +529,23 @@
                                   SelectionChanged="VisibleLevels_SelectionChanged" ToolTip="Visible Levels"
                                   AutomationProperties.Name="Visible Levels"/>
                     </StackPanel>
-                    <StackPanel x:Name="oPersonTools" Orientation="Horizontal" Visibility="Collapsed" Margin="0,2,0,2">
-                        <Label Content="_Person" Target="{Binding ElementName=oFocusPerson}"
-                               VerticalAlignment="Center"/>
-                        <ComboBox x:Name="oFocusPerson" Width="250" IsEditable="False" MaxDropDownHeight="300"
-                                  TextSearch.TextPath="NameText" SelectionChanged="FocusPerson_Changed"
-                                  ItemTemplate="{StaticResource PositionNameTemplate}"
-                                  AutomationProperties.Name="Person In Focus"/>
-                    </StackPanel>
+                    <ScrollViewer x:Name="oPersonTools" Visibility="Collapsed" Margin="0,2,0,2" Focusable="False"
+                                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <StackPanel Orientation="Horizontal">
+                            <Label Content="_Person" Target="{Binding ElementName=oFocusPerson}"
+                                   VerticalAlignment="Center"/>
+                            <ComboBox x:Name="oFocusPerson" MinWidth="250" IsEditable="False" MaxDropDownHeight="300"
+                                      TextSearch.TextPath="NameText" SelectionChanged="FocusPerson_Changed"
+                                      ItemTemplate="{StaticResource PositionNameTemplate}"
+                                      AutomationProperties.Name="Person In Focus"/>
+                        </StackPanel>
+                    </ScrollViewer>
                 </WrapPanel>
                 <WrapPanel x:Name="oBreadcrumbs" Visibility="Collapsed" Margin="0,8,0,0"
                            AutomationProperties.Name="Container Navigation"/>
             </StackPanel>
         </Border>
-        <Grid Grid.Row="2" Background="{DynamicResource ChartCanvasBrush}">
+        <Grid x:Name="oChartArea" Grid.Row="2" Background="{DynamicResource ChartCanvasBrush}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -690,17 +693,17 @@
                     </StackPanel>
                 </DockPanel>
             </Border>
-            <Border x:Name="oMetricsPanel" Grid.Column="1" Width="320" Visibility="Collapsed"
+            <Border x:Name="oMetricsPanel" Grid.Column="1" MinWidth="320" Visibility="Collapsed"
                     BorderBrush="{DynamicResource ChartBorderBrush}" BorderThickness="1,0,0,0"
                     Background="{DynamicResource ChartSurfaceBrush}" Padding="16">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Grid.IsSharedSizeScope="True">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                    <StackPanel Grid.IsSharedSizeScope="True" Margin="0,0,6,0">
                         <TextBlock Text="Workforce Metrics" FontSize="16" FontWeight="SemiBold"/>
-                        <TextBlock x:Name="oMetricsDepartment" TextWrapping="Wrap" Margin="0,8,0,4"/>
-                        <TextBlock x:Name="oMetricsSummary" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource ChartSecondaryTextBrush}"/>
+                        <TextBlock x:Name="oMetricsDepartment" TextWrapping="Wrap" Margin="0,8,0,4"
+                                   MaxWidth="320" HorizontalAlignment="Left"/>
+                        <TextBlock x:Name="oMetricsSummary" Foreground="{DynamicResource ChartSecondaryTextBrush}"/>
                         <TextBlock Text="Includes nested containers and follows filters. Each position is counted once. Reports use primary managers."
-                                   TextWrapping="Wrap" Margin="0,4,0,16"
+                                   TextWrapping="Wrap" Margin="0,4,0,16" HorizontalAlignment="Left" MaxWidth="280"
                                    Foreground="{DynamicResource ChartSecondaryTextBrush}"/>
                         <Grid Margin="0,0,0,16">
                             <Grid.ColumnDefinitions>
@@ -712,19 +715,19 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
-                            <TextBlock Text="Filled Positions" TextWrapping="Wrap" Margin="0,4,8,4"/>
+                            <TextBlock Text="Filled Positions" Margin="0,4,8,4"/>
                             <TextBlock x:Name="oFilledPositions" Grid.Column="1" TextAlignment="Right" Margin="0,4"/>
-                            <TextBlock Grid.Row="1" Text="Vacancies" TextWrapping="Wrap" Margin="0,4,8,4"/>
+                            <TextBlock Grid.Row="1" Text="Vacancies" Margin="0,4,8,4"/>
                             <TextBlock x:Name="oVacancies" Grid.Row="1" Grid.Column="1" TextAlignment="Right"
                                        Margin="0,4"/>
-                            <TextBlock Grid.Row="2" Text="Vacancy Rate" TextWrapping="Wrap" Margin="0,4,8,4"/>
+                            <TextBlock Grid.Row="2" Text="Vacancy Rate" Margin="0,4,8,4"/>
                             <TextBlock x:Name="oVacancyRate" Grid.Row="2" Grid.Column="1" TextAlignment="Right"
                                        Margin="0,4"
                                        ToolTip="Vacancies As A Percentage Of All Positions"/>
                         </Grid>
                         <TextBlock Text="Direct Reports" FontWeight="SemiBold"/>
                         <TextBlock Text="Reporting positions in this branch, grouped by manager."
-                                   TextWrapping="Wrap" Margin="0,4,0,8"
+                                   TextWrapping="Wrap" Margin="0,4,0,8" HorizontalAlignment="Left" MaxWidth="280"
                                    Foreground="{DynamicResource ChartSecondaryTextBrush}"/>
                         <Grid Margin="0,0,0,6">
                             <Grid.ColumnDefinitions>
@@ -749,8 +752,8 @@
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,0,8,0"
                                                     TextElement.FontStyle="{Binding PositionFontStyle}">
-                                            <TextBlock Text="{Binding Manager}" TextWrapping="Wrap"/>
-                                            <TextBlock Text="{Binding Title}" TextWrapping="Wrap"
+                                            <TextBlock Text="{Binding Manager}"/>
+                                            <TextBlock Text="{Binding Title}"
                                                        Foreground="{DynamicResource ChartSecondaryTextBrush}"/>
                                         </StackPanel>
                                         <TextBlock Grid.Column="1" Text="{Binding Filled, StringFormat={}{0:N0}}"
@@ -785,7 +788,7 @@
                                             <ColumnDefinition Width="Auto" MinWidth="62"
                                                               SharedSizeGroup="MetricShare"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding Title}" TextWrapping="Wrap" Margin="0,0,8,0"/>
+                                        <TextBlock Text="{Binding Title}" Margin="0,0,8,0"/>
                                         <TextBlock Grid.Column="1" Text="{Binding Count, StringFormat={}{0:N0}}"
                                                    TextAlignment="Right"/>
                                         <TextBlock Grid.Column="2" Text="{Binding Share, StringFormat={}{0:P1}}"
@@ -861,11 +864,13 @@
         <Popup x:Name="oContactDetails" Placement="Bottom" VerticalOffset="3"
                AllowsTransparency="True" AutomationProperties.Name="Contact Card">
             <Border Background="{DynamicResource ChartSurfaceBrush}" BorderBrush="{DynamicResource ChartBorderBrush}"
-                    BorderThickness="1" CornerRadius="4" Padding="12,8" MaxWidth="420">
-                <StackPanel TextElement.Foreground="{DynamicResource ChartTextBrush}">
-                    <TextBlock Text="{Binding NameText}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                    <TextBlock Text="{Binding ContactDetails}" Margin="0,4,0,0" TextWrapping="Wrap"/>
-                </StackPanel>
+                    BorderThickness="1" CornerRadius="4" Padding="12,8">
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel TextElement.Foreground="{DynamicResource ChartTextBrush}">
+                        <TextBlock Text="{Binding NameText}" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding ContactDetails}" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </ScrollViewer>
             </Border>
         </Popup>
     </Grid>

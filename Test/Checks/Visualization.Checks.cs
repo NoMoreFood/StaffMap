@@ -29,15 +29,17 @@ internal static partial class StaffMapChecks
         Guid blakePosition = document.Positions.Single(position => position.PersonId == blake.Id).Id;
         var caseyPosition = document.Positions.Single(position => position.PersonId == casey.Id);
         caseyPosition.SecondaryManagerPositionIds.Add(blakePosition);
+        caseyPosition.Title = "Principal Software Engineer for International Developer Infrastructure";
         casey.DisplayName = "Casey Alexandra Montgomery — International Engineering";
         blake.DisplayName = "Blake Taylor — Regional Operations and Shared Services";
         var team = document.Departments.Single(department => department.Name == "Product Team");
+        const string campus = "Seattle Waterfront Research and Development Campus";
         foreach (string name in new[] { "Dana Chen", "Erin Taylor", "Finn Patel" })
         {
             var person = new OrganizationPerson
             {
                 Name = name, DisplayName = name,
-                Site = name == "Erin Taylor" ? "London" : name == "Dana Chen" ? "Seattle" : "",
+                Site = name == "Erin Taylor" ? "London" : name == "Dana Chen" ? campus : "",
                 Company = "Example", Email = name.Replace(" ", ".") + "@example.test"
             };
             var position = new OrganizationPosition
@@ -80,6 +82,8 @@ internal static partial class StaffMapChecks
             }
 
             // Exercise every view through the ribbon, including saved views, preferences, printing, and image export.
+            var titles = (RibbonCheckBox)window.FindName("oShowTitle");
+            titles.IsChecked = true;
             foreach (string style in styles)
             {
                 Select(style);
@@ -97,8 +101,27 @@ internal static partial class StaffMapChecks
                     "The organization spacing control has the wrong visibility in " + style + ".");
                 if (canAdjustSpacing) CheckOrganizationSpacing(window, style, window.Width, window.Height);
                 foreach (var card in Descendants<Border>(canvas).Where(border => border.Tag is UserStruct))
+                {
                     Require(VisualTreeHelper.GetDescendantBounds(card).Right <= card.ActualWidth + 1,
                         style + " clips a person's details or contact controls.");
+                    foreach (var field in Descendants<TextBlock>(card).Where(text => text.IsVisible))
+                        CheckSingleLine(field, card);
+                }
+                if (style == "Outline")
+                {
+                    var rows = Descendants<TreeViewItem>(canvas).Select(item => (Grid)item.Header).ToArray();
+                    var sites = rows.Select(row => (TextBlock)row.Children[2]).ToArray();
+                    double left = sites[0].TranslatePoint(new Point(), canvas).X;
+                    Require(sites.All(site => Math.Abs(site.TranslatePoint(new Point(), canvas).X - left) <= 1),
+                        "Long values or nested rows misalign outline columns.");
+                    foreach (var row in rows.Where(item => ((Button)item.Children[0]).Tag is UserStruct))
+                        foreach (var field in Descendants<TextBlock>(row)) CheckSingleLine(field, row);
+                }
+                if (style == "Matrix")
+                {
+                    var site = Descendants<TextBlock>(canvas).Single(text => text.Text == campus);
+                    CheckSingleLine(site, (Grid)site.Parent);
+                }
                 if (style == "PairedLeafTree")
                     Require(((FrameworkElement)window.FindName("oTreeSpacingRow")).Visibility == Visibility.Visible &&
                         Descendants<Polyline>(canvas).Any(line => (string)line.Tag == "DottedReportingLine"),
@@ -136,6 +159,7 @@ internal static partial class StaffMapChecks
                 Require(menu.Items.OfType<RibbonMenuItem>().Single(item => item.IsChecked).Tag.ToString() == style,
                     style + " cannot be restored from a saved view.");
             }
+            titles.IsChecked = false;
             var reopened = RoundTrip(window.Document);
             Require(reopened.SavedViews.Select(view => view.Layout).SequenceEqual(styles),
                 "Projects reject or discard new visualization layouts.");

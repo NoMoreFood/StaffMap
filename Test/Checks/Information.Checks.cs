@@ -13,6 +13,20 @@ using System.Windows.Threading;
 
 internal static partial class StaffMapChecks
 {
+    private static void CheckSingleLine(TextBlock field, FrameworkElement container)
+    {
+        // Compare the rendered field with the width of the full value in the active typeface.
+        var face = new Typeface(field.FontFamily, field.FontStyle, field.FontWeight, field.FontStretch);
+        var text = new FormattedText(field.Text, System.Globalization.CultureInfo.CurrentCulture, field.FlowDirection,
+            face, field.FontSize, field.Foreground, VisualTreeHelper.GetDpi(field).PixelsPerDip);
+        double left = field.TranslatePoint(new Point(), container).X;
+        Require(field.TextWrapping == TextWrapping.NoWrap && field.TextTrimming == TextTrimming.None &&
+            !field.Text.Contains("\n") && !field.Text.Contains("\r") && field.ActualWidth + 1 >= text.Width &&
+            left >= -1 && left + field.ActualWidth <= container.ActualWidth + 1,
+            $"'{field.Text}' wraps or is clipped in {container.GetType().Name} " +
+            $"({text.Width:F1} needed, {field.ActualWidth:F1} available at {left:F1} of {container.ActualWidth:F1}).");
+    }
+
     private static void CheckInformation(string output)
     {
         var window = new MainWindow(false)

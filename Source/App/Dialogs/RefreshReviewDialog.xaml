@@ -22,6 +22,7 @@
                      AutomationProperties.Name="Filter AD Changes"/>
         </DockPanel>
         <ListBox x:Name="oChanges" Grid.Row="2" Style="{StaticResource SelectionList}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Auto"
                  AutomationProperties.Name="Active Directory Changes">
             <ListBox.ItemContainerStyle>
                 <Style TargetType="ListBoxItem">
@@ -40,8 +41,8 @@
                         <CheckBox Style="{StaticResource SelectionCheckMark}"
                                   VerticalAlignment="Top" Margin="0,3,10,0"/>
                         <StackPanel Grid.Column="1">
-                            <TextBlock Text="{Binding Item}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                            <TextBlock Text="{Binding Field}" Margin="0,2,0,5" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding Item}" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding Field}" Margin="0,2,0,5"/>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -49,11 +50,11 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Margin="0,0,12,0">
                                     <TextBlock Text="Current" Foreground="{DynamicResource ChartSecondaryTextBrush}"/>
-                                    <TextBlock Text="{Binding Current}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Current}"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="1">
                                     <TextBlock Text="Active Directory" Foreground="{DynamicResource ChartSecondaryTextBrush}"/>
-                                    <TextBlock Text="{Binding Incoming}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Incoming}"/>
                                 </StackPanel>
                             </Grid>
                         </StackPanel>

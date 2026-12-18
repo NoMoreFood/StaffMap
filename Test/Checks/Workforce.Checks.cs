@@ -59,6 +59,8 @@ internal static partial class StaffMapChecks
 
         WithWindow(window =>
         {
+            window.ShowActivated = false;
+            window.Show();
             var content = (FrameworkElement)window.Content;
             var toggle = (RibbonCheckBox)window.FindName("oShowMetrics");
             var managers = (ItemsControl)window.FindName("oManagerMetrics");
@@ -133,20 +135,27 @@ internal static partial class StaffMapChecks
             CheckManagerMetric(managers, otherDirector.Title, "Alex Morgan", 1, 0);
             Complete(window.UndoEditAsync());
 
-            // Exercise wrapping and scrolling with long names, both themes, and enlarged text.
+            // Long names and titles can scroll without taking space away from the chart.
+            Click(window, "oFit");
             Render(content, System.IO.Path.Combine(output, "Workforce-Metrics.png"), 96);
             System.Windows.Documents.TextElement.SetFontSize(panel, 18);
+            window.Width = window.MinWidth;
+            window.Height = window.MinHeight;
             foreach (string theme in new[] { "Light", "Dark" })
             {
                 ((ComboBox)window.FindName("oThemeSelection")).SelectedValue = theme;
-                Layout(content, 760, 460);
+                DrainPresenceEvents();
+                Click(window, "oFit");
                 var scroll = (ScrollViewer)panel.Child;
                 Require(panel.ActualWidth <= content.ActualWidth / 2 && scroll.ViewportHeight > 0 &&
-                    scroll.ExtentWidth <= scroll.ViewportWidth + 1,
-                    "The workforce panel clips horizontally or crowds out the chart.");
+                    (scroll.ExtentWidth <= scroll.ViewportWidth + 1 ||
+                        scroll.ComputedHorizontalScrollBarVisibility == Visibility.Visible),
+                    "The workforce panel hides fields or crowds out the chart.");
+                foreach (var list in new[] { managers, (ItemsControl)window.FindName("oTitleMetrics") })
+                    foreach (var field in Descendants<TextBlock>(list)) CheckSingleLine(field, list);
                 Render(content, System.IO.Path.Combine(output, theme + "-Workforce-Narrow.png"), 192);
-                managers.BringIntoView();
-                Layout(content, 760, 460);
+                Descendants<TextBlock>(managers).Last(text => text.Text == coordinator.Title).BringIntoView();
+                window.UpdateLayout();
                 Render(content, System.IO.Path.Combine(output, theme + "-Workforce-Managers.png"), 192);
                 scroll.ScrollToTop();
             }

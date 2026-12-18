@@ -138,18 +138,16 @@ internal static partial class StaffMapChecks
         appearance.IsDropDownOpen = false;
         organization.NameRules = NameRules(@"<displayNameRules>
             <annotation attribute='title' pattern='Advisor' suffix=' (A Very Long Annotation)'>
-                <description>A long explanation of the annotation that must wrap within the legend without
-                overlapping the marker or extending past the edge of the card.</description>
+                <description>Advisors who coordinate planning, mentoring and professional development
+                across regional engineering teams.</description>
             </annotation>
         </displayNameRules>");
         showLegend.IsChecked = false;
         showLegend.IsChecked = true;
         Layout(content, 760, 460);
-        var wrapped = canvas.Children.OfType<Border>().Single();
-        Require(wrapped.ActualWidth <= 480 && wrapped.ActualHeight > 72 &&
-            VisualTreeHelper.GetDescendantBounds(wrapped).Right <= wrapped.ActualWidth + 1,
-            "Long legend markers or descriptions overflow instead of wrapping.");
-        MainWindow.SavePng(window.CreateChartBitmap(), Path.Combine(output, "Legend-Wrapped.png"));
+        var wide = canvas.Children.OfType<Border>().Single();
+        foreach (var field in Descendants<TextBlock>(wide)) CheckSingleLine(field, wide);
+        MainWindow.SavePng(window.CreateChartBitmap(), Path.Combine(output, "Legend-Wide.png"));
         organization.NameRules = NameRules("<displayNameRules/>");
         showLegend.IsChecked = false;
         showLegend.IsChecked = true;

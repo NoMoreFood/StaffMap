@@ -15,7 +15,6 @@
         <Style TargetType="DataGridRow">
             <Setter Property="Background" Value="{DynamicResource ChartSurfaceBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource ChartTextBrush}"/>
-            <Setter Property="MaxHeight" Value="100"/>
         </Style>
         <Style TargetType="DataGridCell">
             <Setter Property="BorderThickness" Value="0"/>
@@ -29,7 +28,6 @@
         </Style>
         <Style x:Key="ReviewText" TargetType="TextBlock">
             <Setter Property="Margin" Value="6,5"/>
-            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
             <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
         </Style>
     </Window.Resources>
@@ -48,22 +46,23 @@
                      AutomationProperties.Name="Filter Review"/>
         </DockPanel>
         <DataGrid x:Name="oChanges" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
-                  CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
+                  CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column" ColumnWidth="Auto"
                   SelectionMode="Extended" GridLinesVisibility="Horizontal"
                   HorizontalGridLinesBrush="{DynamicResource ChartBorderBrush}"
                   Background="{DynamicResource ChartSurfaceBrush}" Foreground="{DynamicResource ChartTextBrush}"
                   BorderBrush="{DynamicResource ChartBorderBrush}" RowHeaderWidth="0"
                   EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                  ScrollViewer.ScrollChanged="Changes_ScrollChanged"
                   AutomationProperties.Name="Organization Review">
             <DataGrid.Columns>
-                <DataGridTextColumn Header="Change" Binding="{Binding Change}" Width="160"
+                <DataGridTextColumn Header="Change" Binding="{Binding Change}" MinWidth="160"
                                     ElementStyle="{StaticResource ReviewText}"/>
-                <DataGridTextColumn Header="Item" Binding="{Binding Item}" Width="*" MinWidth="120"
+                <DataGridTextColumn Header="Item" Binding="{Binding Item}" MinWidth="120"
                                     ElementStyle="{StaticResource ReviewText}"/>
                 <DataGridTextColumn x:Name="oBeforeColumn" Header="Saved Chart" Binding="{Binding Before}"
-                                    Width="*" MinWidth="120" ElementStyle="{StaticResource ReviewText}"/>
+                                    MinWidth="120" ElementStyle="{StaticResource ReviewText}"/>
                 <DataGridTextColumn x:Name="oAfterColumn" Header="Current Chart" Binding="{Binding After}"
-                                    Width="*" MinWidth="120" ElementStyle="{StaticResource ReviewText}"/>
+                                    MinWidth="120" ElementStyle="{StaticResource ReviewText}"/>
             </DataGrid.Columns>
         </DataGrid>
         <DockPanel Grid.Row="3" Margin="0,14,0,0">

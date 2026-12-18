@@ -56,7 +56,7 @@ namespace StaffMap
                     foreach (string value in values)
                     {
                         string description = field.Label + ": " + value;
-                        var text = new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap };
+                        var text = new TextBlock { Text = DisplayNameRules.SingleLine(value) };
                         text.SetResourceReference(TextBlock.ForegroundProperty, "ChartSelectedTextBrush");
                         var badge = new Border { Child = text, CornerRadius = new CornerRadius(4),
                             Padding = new Thickness(5, 1, 5, 1), Margin = new Thickness(6, 0, 0, 0),
@@ -99,7 +99,7 @@ namespace StaffMap
 
         private static TextBlock CreateDetailLabel(string text)
         {
-            var label = new TextBlock { Text = text, Margin = new Thickness(8, 0, 0, 0),
+            var label = new TextBlock { Text = DisplayNameRules.SingleLine(text), Margin = new Thickness(8, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center };
             label.SetResourceReference(TextBlock.ForegroundProperty, "ChartSecondaryTextBrush");
             return label;
@@ -122,7 +122,6 @@ namespace StaffMap
             DockPanel.SetDock(oPresence, Dock.Left);
             heading.Children.Add(oPresence);
             heading.Children.Add(oDisplayName);
-            oDisplayName.TextWrapping = TextWrapping.Wrap;
             double indent = 0;
             if (compact)
             {
@@ -141,9 +140,7 @@ namespace StaffMap
             {
                 if (element == heading) continue;
                 element.Margin = margin;
-                if (!(element is TextBlock field)) continue;
-                field.TextWrapping = TextWrapping.Wrap;
-                if (!compact) continue;
+                if (!compact || !(element is TextBlock field)) continue;
                 field.FontSize = FontSize - 1;
                 field.FontWeight = FontWeights.Normal;
             }

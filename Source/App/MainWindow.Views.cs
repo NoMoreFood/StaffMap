@@ -83,7 +83,7 @@ namespace StaffMap
             var options = values.Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(value => value, StringComparer.CurrentCultureIgnoreCase).Select(value =>
                 {
-                    string label = format == null ? value : format(value);
+                    string label = DisplayNameRules.SingleLine(format == null ? value : format(value));
                     return new KeyValuePair<string, string>(value,
                         string.IsNullOrWhiteSpace(label) ? "(Not Specified)" : label);
                 });

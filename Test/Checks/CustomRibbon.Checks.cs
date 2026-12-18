@@ -80,6 +80,7 @@ internal static partial class StaffMapChecks
                     .SequenceEqual(new[] { null, "", "Contractor", "Full Time" }) && Badges().Length == 3 &&
                     Cards().Count(card => Descendants<TextBlock>(card).Any(t => t.Text == "Building: Bldg. 12")) == 2,
                     "The ribbon or cards lose refined labels, distinct badges, or unspecified values.");
+                foreach (var badge in Badges()) CheckSingleLine((TextBlock)badge.Child, badge);
                 var search = (TextBox)window.FindName("oSearch");
                 search.Text = "Full Time";
                 Require(((TextBlock)window.FindName("oSearchStatus")).Text == "2 Matches",

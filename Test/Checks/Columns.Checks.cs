@@ -202,6 +202,54 @@ internal static partial class StaffMapChecks
             automatic.IsChecked = true;
             Require(overview.IsChecked == true && Descendants<OrgIndividual>(canvas).Count() == 31,
                 "Enabling Auto did not choose the layout for the open organization.");
+
+            // A wide right-hand report and long manager titles must fit without widening every department.
+            var wide = ExampleChart(2, 3, false);
+            var wideTeam = wide.Departments.Single(item => item.Name == "Team 1.1");
+            wideTeam.Name = "Application Infrastructure and International Engineering Support Services";
+            var rightReport = wide.Positions.Single(item => item.Id == wideTeam.Members[1]);
+            wide.People.Single(item => item.Id == rightReport.PersonId).DisplayName =
+                "Jordan Alexandra Montgomery-Williams — Enterprise Systems Engineering";
+            const string title = "Senior Director of Operations and International Product Development";
+            foreach (var department in wide.Departments.Where(item =>
+                item.Id == wide.RootDepartmentId || item.Name == "Department 1" || item == wideTeam))
+                wide.Positions.Single(item => item.Id == department.Managers[0]).Title = title;
+            rightReport.Title = "Technical Lead\r\nEnterprise Systems Engineering";
+            Complete(window.NewDocumentAsync());
+            Complete(ImportFixture(window, wide));
+            window.FontSize = 18;
+            titles.IsChecked = true;
+            foreach (var layout in new[] { columns, overview })
+            {
+                layout.IsChecked = true;
+                Layout(content, window.Width, window.Height);
+                var heading = (TextBlock)Card(wideTeam.Name).FindName("oOrgLevelLabel");
+                Require(heading.ActualHeight > 2 * heading.FontSize &&
+                    Card("Department 1").ActualWidth > Card("Department 2").ActualWidth,
+                    "A long group name cannot wrap or a single long field widens unrelated columns.");
+                foreach (var department in new[] { Card("Department 1"), Card("Department 2") })
+                {
+                    var center = new Point(department.ActualWidth / 2, 0);
+                    Require(Descendants<System.Windows.Shapes.Line>(canvas).Any(link =>
+                        (link.TranslatePoint(new Point(link.X2, link.Y2), department) - center).Length <= 2),
+                        "A connector misses the center of a resized department.");
+                }
+                foreach (var person in Descendants<OrgIndividual>(canvas))
+                    foreach (var field in Descendants<TextBlock>(person).Where(text => text.IsVisible))
+                        CheckSingleLine(field, person);
+                if (layout == columns)
+                {
+                    var pair = Descendants<OrgIndividual>(Card(wideTeam.Name)).Where(person =>
+                        wideTeam.Members.Contains(person.UserStructSource.PositionId)).ToArray();
+                    Require(pair.Length == 2 &&
+                        pair[0].TranslatePoint(new Point(pair[0].ActualWidth, 0), pair[1]).X < 0 &&
+                        pair[1].TitleField.Text == "Technical Lead Enterprise Systems Engineering" &&
+                        pair[1].UserStructSource.Title == rightReport.Title,
+                        "Roster fields overlap or displaying an embedded line break changes the stored title.");
+                }
+                MainWindow.SavePng(window.CreateChartBitmap(), Path.Combine(output, layout.Name + "-Wide.png"));
+            }
+            titles.IsChecked = false;
         });
     }
 }

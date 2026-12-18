@@ -48,6 +48,15 @@ namespace StaffMap
             Loaded += (sender, args) => oFilter.Focus();
         }
 
+        private void Changes_ScrollChanged(object sender, ScrollChangedEventArgs e)
+        {
+            // Let the last column fill unused space while all columns grow to fit newly visible rows.
+            if (e.ViewportWidthChange == 0 && e.ExtentWidthChange == 0) return;
+            double used = oChanges.Columns.Where(column => column != oAfterColumn &&
+                column.Visibility == Visibility.Visible).Sum(column => column.ActualWidth);
+            oAfterColumn.MinWidth = Math.Max(120, Math.Floor(e.ViewportWidth - used));
+        }
+
         private void Filter_TextChanged(object sender, TextChangedEventArgs e)
         {
             if (oChanges == null) return;

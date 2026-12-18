@@ -290,10 +290,11 @@ internal static partial class StaffMapChecks
             var above = (FrameworkElement)block.FindName(nested == null ? "oBranchButton" : "oStack");
             double contentBottom = above.TranslatePoint(new Point(0, above.ActualHeight), block).Y;
             var rows = Descendants<TextBlock>(canvas).Where(row => row.IsVisible && notes.Contains(row.Text)).ToArray();
-            Require(rows.Select(row => row.Text).SequenceEqual(notes) && rows[1].ActualHeight > rows[0].ActualHeight &&
+            Require(rows.Select(row => row.Text).SequenceEqual(notes) &&
                 rows[0].TranslatePoint(new Point(), block).Y >= contentBottom &&
                 rows[1].TranslatePoint(new Point(0, rows[1].ActualHeight), block).Y <= block.ActualHeight,
                 "Container notes are duplicated, out of order, clipped, or above the bottom of the block.");
+            foreach (var row in rows) CheckSingleLine(row, block);
             Render(block, Path.Combine(output, "Notes-" + layout + ".png"), 144);
         }
 

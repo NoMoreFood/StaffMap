@@ -55,17 +55,18 @@ namespace StaffMap
 
         private DisplayNameRules textRules;
         private string nameText, titleText, companyText, siteText, locationText, telephoneText, emailText;
-        public string NameText => nameText ?? DisplayName;
-        public string TitleText => titleText ?? Title;
-        public string CompanyText => companyText ?? Company;
-        public string SiteText => siteText ?? Site;
-        public string LocationText => locationText ?? Location;
-        public string TelephoneText => telephoneText ?? Telephone;
-        public string EmailText => emailText ?? Email;
+        public string NameText => DisplayNameRules.SingleLine(nameText ?? DisplayName);
+        public string TitleText => DisplayNameRules.SingleLine(titleText ?? Title);
+        public string CompanyText => DisplayNameRules.SingleLine(companyText ?? Company);
+        public string SiteText => DisplayNameRules.SingleLine(siteText ?? Site);
+        public string LocationText => DisplayNameRules.SingleLine(locationText ?? Location);
+        public string TelephoneText => DisplayNameRules.SingleLine(telephoneText ?? Telephone);
+        public string EmailText => DisplayNameRules.SingleLine(emailText ?? Email);
         public string ContactDetails => string.Join(Environment.NewLine, new (string Label, string Value)[]
         {
             ("Title", TitleText), ("Company", CompanyText), ("Site", SiteText), ("Office", LocationText),
-            ("Email", EmailText), ("Phone", TelephoneText), ("Reports To", Manager?.NameText ?? ReportingManager)
+            ("Email", EmailText), ("Phone", TelephoneText),
+            ("Reports To", Manager?.NameText ?? DisplayNameRules.SingleLine(ReportingManager))
         }.Where(field => !string.IsNullOrWhiteSpace(field.Value)).Select(field => field.Label + ": " + field.Value));
 
         internal void FormatForDisplay(DisplayNameRules rules)
@@ -176,12 +177,12 @@ namespace StaffMap
                 else status = availability >= Online ? "Available" : "Status Unavailable";
             }
             PresenceText = away && awayDuration != null ? status + " (" + awayDuration + ")" : status;
-            AwayDurationText = awayDuration == null ? null : "Away " + awayDuration;
+            AwayDurationText = awayDuration == null ? null : "Away " + DisplayNameRules.SingleLine(awayDuration);
             if (textRules == null) return;
             try
             {
                 PresenceText = textRules.Format("Presence", PresenceText);
-                AwayDurationText = textRules.Format("Presence", AwayDurationText);
+                AwayDurationText = DisplayNameRules.SingleLine(textRules.Format("Presence", AwayDurationText));
             }
             catch (ConfigurationErrorsException exception) { Trace.WriteLine(exception); }
         }

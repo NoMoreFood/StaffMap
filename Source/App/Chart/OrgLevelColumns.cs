@@ -13,13 +13,14 @@ namespace StaffMap
 {
     public partial class MainWindow
     {
-        private FrameworkElement RenderColumns(double spacing)
+        private void RenderColumns(double spacing)
         {
             var root = oActiveOrgLevel;
             bool overview = ShowingOverview;
-            double width = Math.Ceiling(FontSize * (overview ? 20.3 : 26));
+            double minimumWidth = Math.Ceiling(FontSize * (overview ? 20.3 : 26));
             double gap = Math.Round(14 * spacing);
             var chart = new StackPanel { UseLayoutRounding = true };
+            oCanvas.Children.Add(chart);
 
             // Keep the parent chain independent of the visual panels for focus, editing and shared departments.
             OrgLevelControl Card(Level level, OrgLevelControl parent, int depth)
@@ -34,11 +35,11 @@ namespace StaffMap
                 return card;
             }
 
-            // Connect the centered organization to the midpoint of each department heading.
+            // Each department grows to fit its own headings and rosters.
             var top = Card(root, null, 0);
-            top.FormatRoot(width, overview);
+            top.FormatRoot(minimumWidth, overview);
             chart.Children.Add(top);
-            if (root.IsCollapsed || visibleLevels <= 1 || root.oSubs.Count == 0) return chart;
+            if (root.IsCollapsed || visibleLevels <= 1 || root.oSubs.Count == 0) return;
             int focusedBranch = focusPath.Count > 1 && root.DepthBelow == 1 ?
                 focusPath[0].oSubs.IndexOf(focusPath[1]) : -1;
             bool focused = focusedBranch >= 0;
@@ -47,21 +48,8 @@ namespace StaffMap
             // Balance focused teams across short columns so five rosters still fit at a readable size.
             int columns = count;
             if (focused && count > 3) columns = count == 4 ? 2 : 3;
-            double span = columns * (width + gap) - gap;
             double length = Math.Round((overview ? 32 : 22) * spacing);
-            var links = new Canvas { Width = span, Height = length, IsHitTestVisible = false };
-            void Connect(double x1, double y1, double x2, double y2)
-            {
-                var line = new Line
-                {
-                    X1 = x1, Y1 = y1, X2 = x2, Y2 = y2, StrokeThickness = 1.5,
-                    StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round
-                };
-                line.SetResourceReference(Shape.StrokeProperty, "ChartConnectorBorderBrush");
-                links.Children.Add(line);
-            }
-            Connect(span / 2, 0, span / 2, length / 2);
-            if (columns > 1) Connect(width / 2, length / 2, span - width / 2, length / 2);
+            var links = new Canvas { Height = length, IsHitTestVisible = false };
             chart.Children.Add(links);
             var departments = new StackPanel
             {
@@ -74,12 +62,10 @@ namespace StaffMap
             int nextChild = 0;
             for (int index = 0; index < columns; index++)
             {
-                double center = width / 2 + index * (width + gap);
-                Connect(center, length / 2, center, length);
                 var stack = new StackPanel();
                 var column = new Border
                 {
-                    Width = width, Child = stack, VerticalAlignment = VerticalAlignment.Top,
+                    MinWidth = minimumWidth, Child = stack, VerticalAlignment = VerticalAlignment.Top,
                     CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(1),
                     Margin = new Thickness(index == 0 ? 0 : gap, 0, 0, 0)
                 };
@@ -91,7 +77,7 @@ namespace StaffMap
                 {
                     var card = Card(level, parent, depth);
                     bool separator = stack.Children.Count > (focused ? 0 : 1);
-                    card.FormatBranch(focused ? 2 : depth, branch, width, overview, spacing, separator);
+                    card.FormatBranch(focused ? 2 : depth, branch, overview, spacing, separator);
                     stack.Children.Add(card);
                     if (!level.IsCollapsed && depth + 1 < visibleLevels)
                         foreach (var child in level.oSubs) AddBranch(child, card, depth + 1);
@@ -101,7 +87,26 @@ namespace StaffMap
                 int inColumn = perColumn + (index < extra ? 1 : 0);
                 for (int child = 0; child < inColumn; child++) AddBranch(root.oSubs[nextChild++], top, 1);
             }
-            return chart;
+
+            // Use the arranged centers so unequal columns and a wider root keep their connectors aligned.
+            chart.UpdateLayout();
+            double Center(FrameworkElement item) => item.TranslatePoint(new Point(item.ActualWidth / 2, 0), links).X;
+            void Connect(double x1, double y1, double x2, double y2)
+            {
+                var line = new Line
+                {
+                    X1 = x1, Y1 = y1, X2 = x2, Y2 = y2, StrokeThickness = 1.5,
+                    StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round
+                };
+                line.SetResourceReference(Shape.StrokeProperty, "ChartConnectorBorderBrush");
+                links.Children.Add(line);
+            }
+            double middle = links.ActualHeight / 2;
+            double rootCenter = Center(top);
+            var centers = departments.Children.Cast<Border>().Select(Center).ToArray();
+            Connect(rootCenter, 0, rootCenter, middle);
+            if (columns > 1) Connect(centers[0], middle, centers.Last(), middle);
+            foreach (double center in centers) Connect(center, middle, center, links.ActualHeight);
         }
 
         private PointCollection ColumnReportingPath(OrgIndividual report, OrgIndividual manager)
@@ -115,8 +120,8 @@ namespace StaffMap
                 var bounds = Bounds(column);
                 var person = Bounds(row);
                 bool lead = card.Organization.oManagers.Contains(row.UserStructSource);
-                bool left = (card == column && lead) || person.Width > bounds.Width / 2 ||
-                    person.Left - bounds.Left < bounds.Right - person.Right;
+                bool left = lead ? card == column || Grid.GetColumn(card.oManagers) == 0 :
+                    Grid.GetColumn(row) == 0;
                 double y = person.Top + person.Height / 2;
                 var points = new PointCollection { new Point(left ? person.Left - 2 : person.Right + 2, y) };
                 if (lead && (card == column || !left))
@@ -164,7 +169,7 @@ namespace StaffMap
             oHeadcount.FontSize = FontSize;
             foreach (OrgIndividual manager in oManagerStackPanel.Children) manager.UseCardLayout(true);
 
-            // Let long names and optional details increase just their own pair's row height.
+            // Each pair shares a row and each column reserves space for its widest field.
             if (overview || directReports.Count == 0) return;
             oReportsStackPanel.Visibility = Visibility.Visible;
             oReportsStackPanel.Margin = new Thickness(0, 2, 0, 0);
@@ -186,12 +191,11 @@ namespace StaffMap
             }
         }
 
-        internal void FormatRoot(double width, bool overview)
+        internal void FormatRoot(double minimumWidth, bool overview)
         {
             // Keep the organization, its leaders and the total together above the department connectors.
             HorizontalAlignment = HorizontalAlignment.Center;
-            MinWidth = width;
-            MaxWidth = FontSize * 54;
+            MinWidth = minimumWidth;
             bool hasBody = oReportsStackPanel.Visibility == Visibility.Visible || oNotes.HasItems;
             var header = new Border { CornerRadius = hasBody ? new CornerRadius(6, 6, 0, 0) : new CornerRadius(6) };
             header.SetResourceReference(Border.BackgroundProperty, "ChartRootBrush");
@@ -218,7 +222,6 @@ namespace StaffMap
             oOrgLevelLabel.FontSize = FontSize + 4;
             oHeadcount.FontSize = FontSize + 1;
             TextElement.SetFontSize(oManagers, FontSize + 1);
-            oManagers.MaxWidth = FontSize * 16;
             oManagers.Margin = new Thickness(18, inset, 0, inset);
             oHeadcount.Margin = new Thickness(18, inset, 12, inset);
             oHeadcount.SetResourceReference(TextBlock.ForegroundProperty, "ChartRootTextBrush");
@@ -231,8 +234,7 @@ namespace StaffMap
             }
         }
 
-        internal void FormatBranch(int depth, string branch, double width, bool overview,
-            double spacing, bool separator)
+        internal void FormatBranch(int depth, string branch, bool overview, double spacing, bool separator)
         {
             string accent = branch + "TextBrush", tint = branch + "Brush";
             double margin = overview ? 14 : 11;
@@ -252,6 +254,7 @@ namespace StaffMap
                 oOrgLevelLabel.FontSize = FontSize + 3;
                 Place(oOrgGrid, 0, 0, 2);
                 Place(oHeadcount, 0, 2, 2);
+                oHeadcount.Margin = new Thickness(8, 0, 0, 0);
                 oHeadcount.HorizontalAlignment = HorizontalAlignment.Right;
                 oHeadcount.FontWeight = FontWeights.SemiBold;
                 oHeadcount.SetResourceReference(TextBlock.ForegroundProperty, accent);
@@ -301,7 +304,7 @@ namespace StaffMap
                 Place(oOrgGrid, 0, 0);
                 Place(oContactTools, 0, 1);
                 Place(oManagers, 0, 2);
-                oManagers.MaxWidth = width * 0.43;
+                oManagers.Margin = new Thickness(6, 0, 0, 0);
             }
         }
     }

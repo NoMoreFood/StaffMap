@@ -34,6 +34,10 @@ namespace StaffMap
         internal bool HasDisplayReplacements => displayReplacements.Count != 0;
         internal string Definition { get; private set; }
 
+        // Keep embedded line breaks in imported values and filter keys, but display each field on one line.
+        internal static string SingleLine(string value) => value?.Replace("\r\n", " ").Replace('\r', ' ')
+            .Replace('\n', ' ').Replace('\u2028', ' ').Replace('\u2029', ' ');
+
         internal IEnumerable<string> Attributes => annotations.Where(rule => rule.Attribute != null)
             .Select(rule => rule.Attribute)
             .Distinct(StringComparer.OrdinalIgnoreCase);

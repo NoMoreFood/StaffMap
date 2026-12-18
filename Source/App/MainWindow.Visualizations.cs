@@ -128,11 +128,13 @@ namespace StaffMap
             GenerateLayout();
         }
 
-        private TextBlock VisualizationText(string text, bool heading = false)
+        private TextBlock VisualizationText(string text, bool heading = false, bool group = false)
         {
             return new TextBlock
             {
-                Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 4, 4, 8),
+                Text = text, Margin = new Thickness(4, 4, 4, 8),
+                TextWrapping = group ? TextWrapping.Wrap : TextWrapping.NoWrap,
+                MaxWidth = group ? 320 : double.PositiveInfinity,
                 FontWeight = heading ? FontWeights.SemiBold : FontWeights.Normal,
                 FontSize = FontSize + (heading ? 2 : 0)
             };
@@ -143,7 +145,7 @@ namespace StaffMap
         {
             var button = new Button
             {
-                Content = content ?? VisualizationText(text), Tag = level, ToolTip = text,
+                Content = content ?? VisualizationText(text, group: true), Tag = level, ToolTip = text,
                 HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(4)
             };
             AutomationProperties.SetName(button, text);
@@ -151,7 +153,7 @@ namespace StaffMap
             return button;
         }
 
-        private double PersonCardWidth => Math.Max(240, FontSize * 18);
+        private double PersonColumnWidth => Math.Max(240, FontSize * 18);
 
         private Border PersonCard(UserStruct user, bool selected = false)
         {
@@ -169,7 +171,7 @@ namespace StaffMap
             content.Children.Add(focus);
             var card = new Border
             {
-                Child = content, MaxWidth = PersonCardWidth, Padding = new Thickness(10),
+                Child = content, Padding = new Thickness(10),
                 BorderThickness = new Thickness(selected ? 2 : 1), CornerRadius = new CornerRadius(6), Tag = user
             };
             card.SetResourceReference(Border.BackgroundProperty, "ChartSurfaceBrush");
@@ -226,30 +228,38 @@ namespace StaffMap
         private FrameworkElement RenderPersonFocus(UserStruct selected, UserStruct[] users)
         {
             const double sideMargin = 8;
-            double columnWidth = PersonCardWidth + 2 * sideMargin;
+            const int columns = 3;
             var grid = new Grid();
-            for (int index = 0; index < 3; index++)
-            {
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(columnWidth) });
-                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            }
-            void AddSection(string title, IEnumerable<UserStruct> people, int row, int column, int span = 1)
-            {
-                var section = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
-                section.Children.Add(VisualizationText(title, true));
-                var cards = new WrapPanel { Width = columnWidth * span };
-                foreach (var user in people)
+            for (int index = 0; index < columns; index++)
+                grid.ColumnDefinitions.Add(new ColumnDefinition
                 {
-                    var card = PersonCard(user, user == selected);
-                    card.Margin = new Thickness(sideMargin, 0, sideMargin, 12);
-                    cards.Children.Add(card);
-                }
-                section.Children.Add(cards);
-                if (cards.Children.Count == 0) section.Children.Add(VisualizationText("None In This View"));
-                Grid.SetRow(section, row);
-                Grid.SetColumn(section, column);
-                Grid.SetColumnSpan(section, span);
-                grid.Children.Add(section);
+                    Width = GridLength.Auto, MinWidth = PersonColumnWidth + 2 * sideMargin
+                });
+
+            // Share each column's width across the manager, peers and rows of direct reports.
+            void Place(FrameworkElement element, int row, int column)
+            {
+                while (grid.RowDefinitions.Count <= row)
+                    grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                Grid.SetRow(element, row);
+                Grid.SetColumn(element, column);
+                grid.Children.Add(element);
+            }
+            Border Card(UserStruct user)
+            {
+                var card = PersonCard(user, user == selected);
+                card.HorizontalAlignment = HorizontalAlignment.Left;
+                card.VerticalAlignment = VerticalAlignment.Top;
+                card.Margin = new Thickness(sideMargin, 0, sideMargin, 12);
+                return card;
+            }
+            void AddSection(string title, IEnumerable<UserStruct> people, int row, int column)
+            {
+                var section = new StackPanel();
+                section.Children.Add(VisualizationText(title, true));
+                foreach (var user in people) section.Children.Add(Card(user));
+                if (section.Children.Count == 1) section.Children.Add(VisualizationText("None In This View"));
+                Place(section, row, column);
             }
 
             // Only actual primary reporting relationships establish managers, peers, and direct reports.
@@ -261,7 +271,14 @@ namespace StaffMap
             AddSection("Selected Person", new[] { selected }, 1, 1);
             AddSection("Peers", peers.Take(leftCount), 1, 0);
             if (leftCount < peers.Length) AddSection("Peers", peers.Skip(leftCount), 1, 2);
-            AddSection("Direct Reports", users.Where(user => user.Manager == selected), 2, 0, 3);
+            Place(VisualizationText("Direct Reports", true), 2, 0);
+            int report = 0;
+            foreach (var user in users.Where(user => user.Manager == selected))
+            {
+                Place(Card(user), 3 + report / columns, report % columns);
+                report++;
+            }
+            if (report == 0) Place(VisualizationText("None In This View"), 3, 0);
             return grid;
         }
 
@@ -305,7 +322,8 @@ namespace StaffMap
             bounds.Inflate(8, 8);
             canvas.Width = bounds.Width;
             canvas.Height = bounds.Height;
-            legend.MaxWidth = Math.Max(canvas.Width, PersonCardWidth * 2);
+            legend.TextWrapping = TextWrapping.Wrap;
+            legend.MaxWidth = Math.Max(canvas.Width, PersonColumnWidth * 2);
             foreach (var card in cards.Values)
             {
                 Canvas.SetLeft(card, Canvas.GetLeft(card) - bounds.Left);
@@ -374,33 +392,34 @@ namespace StaffMap
                 }
                 return count;
             }
+
+            // The name column absorbs tree indentation while the other columns share their widest visible value.
             Grid Row(FrameworkElement name, string title, string site, string direct, string total, int depth,
                 UserStruct user = null)
             {
                 var row = new Grid();
-                foreach (double width in new[] { Math.Max(180, 360 - depth * 20), showTitle ? 220 : 0, 160, 90, 90 })
-                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { MinWidth = Math.Max(180, 360 - depth * 20) });
                 row.Children.Add(name);
-                string[] values = { title, site, direct, total };
-                for (int index = 0; index < values.Length; index++)
+                void Cell(string group, double minimum, TextBlock label)
                 {
-                    if (index == 0 && !showTitle) continue;
-                    var label = VisualizationText(values[index]);
+                    Grid.SetColumn(label, row.ColumnDefinitions.Count);
+                    row.ColumnDefinitions.Add(new ColumnDefinition
+                    {
+                        Width = GridLength.Auto, MinWidth = minimum, SharedSizeGroup = group
+                    });
                     label.VerticalAlignment = VerticalAlignment.Center;
-                    Grid.SetColumn(label, index + 1);
                     row.Children.Add(label);
                 }
+                if (showTitle) Cell("Title", 220, VisualizationText(title));
+                Cell("Site", 160, VisualizationText(site));
+                Cell("Direct", 90, VisualizationText(direct));
+                Cell("Total", 90, VisualizationText(total));
                 if (showAway)
                 {
-                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
-                    if (user != null || depth < 0)
-                    {
-                        var duration = VisualizationText(depth < 0 ? "Away Duration" : "");
-                        if (user != null) duration.SetBinding(TextBlock.TextProperty,
-                            new Binding(nameof(UserStruct.AwayDurationText)) { Source = user });
-                        Grid.SetColumn(duration, row.ColumnDefinitions.Count - 1);
-                        row.Children.Add(duration);
-                    }
+                    var duration = VisualizationText(depth < 0 ? "Away Duration" : "");
+                    if (user != null) duration.SetBinding(TextBlock.TextProperty,
+                        new Binding(nameof(UserStruct.AwayDurationText)) { Source = user });
+                    Cell("Away", 190, duration);
                 }
                 return row;
             }
@@ -484,6 +503,7 @@ namespace StaffMap
             ScrollViewer.SetVerticalScrollBarVisibility(tree, ScrollBarVisibility.Disabled);
             tree.Items.Add(Department(oActiveOrgLevel, 0, Array.Empty<Level>()));
             var panel = new StackPanel();
+            Grid.SetIsSharedSizeScope(panel, true);
             panel.Children.Add(Row(VisualizationText("Container / Person", true),
                 "Title", "Site", "This Level", "Total", -1));
             panel.Children.Add(tree);
@@ -508,10 +528,10 @@ namespace StaffMap
                 Grid.SetColumn(element, column);
                 grid.Children.Add(element);
             }
-            int Header(string label, double width)
+            int Header(string label, double minimum)
             {
                 int index = grid.ColumnDefinitions.Count;
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MinWidth = minimum });
                 Cell(VisualizationText(label, true), 0, index);
                 return index;
             }
@@ -523,7 +543,7 @@ namespace StaffMap
                 sites.Length, StringComparer.OrdinalIgnoreCase);
             foreach (string site in sites)
             {
-                string label = oActiveOrgLevel.TextRules?.Format("Site", site) ?? site;
+                string label = DisplayNameRules.SingleLine(oActiveOrgLevel.TextRules?.Format("Site", site) ?? site);
                 if (string.IsNullOrWhiteSpace(label)) label = "Not Specified";
                 columns.Add(site, (Header(label, 130), label));
             }
@@ -717,7 +737,7 @@ namespace StaffMap
                 if (level == 0 || sweep * midRadius >= labelWidth)
                 {
                     Point middle = level == 0 ? new Point(center, center) : Polar(midRadius, start + sweep / 2);
-                    var label = VisualizationText(title);
+                    var label = VisualizationText(title, group: true);
                     label.Width = labelWidth;
                     label.MaxHeight = ring - 20;
                     label.TextAlignment = TextAlignment.Center;

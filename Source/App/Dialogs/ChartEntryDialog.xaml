@@ -58,7 +58,8 @@
                     <Label Grid.Row="3" Content="N_otes" Target="{Binding ElementName=oNotes}"
                            VerticalAlignment="Top" Margin="0,4,0,0"/>
                     <StackPanel Grid.Row="3" Grid.Column="1">
-                        <TextBox x:Name="oNotes" AcceptsReturn="True" TextWrapping="Wrap" MinLines="3" MaxLines="6"
+                        <TextBox x:Name="oNotes" AcceptsReturn="True" MinLines="3" MaxLines="6"
+                                 HorizontalScrollBarVisibility="Auto"
                                  VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Container Notes"
                                  AutomationProperties.HelpText="Enter one note per line."/>
                         <TextBlock Text="Enter one note per line." TextWrapping="Wrap"
