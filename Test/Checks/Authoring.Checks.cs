@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Ribbon;
+using System.Windows.Input;
 using System.Windows.Threading;
 
 internal static partial class StaffMapChecks
@@ -138,6 +139,18 @@ internal static partial class StaffMapChecks
                 new Action(() => canceled.Close()));
             Require(canceled.ShowDialog() != true && before.SequenceEqual(OrganizationFile.Serialize(window.Document)),
                 "Canceling an authoring form changes the project.");
+
+            Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
+            {
+                var dialog = window.OwnedWindows.OfType<MessageDialog>().Single();
+                var no = (Button)dialog.FindName("oNo");
+                Require(no.IsVisible && no.IsDefault && no.IsCancel && FocusManager.GetFocusedElement(dialog) == no,
+                    "Removal does not default to No.");
+                Click(dialog, "oNo");
+            }));
+            Click(window, "oRemovePosition");
+            Require(before.SequenceEqual(OrganizationFile.Serialize(window.Document)),
+                "Declining removal changes the project.");
 
             vacancy = new ChartEntryDialog(window.Document, platform,
                 window.Document.Positions.Single(item => item.Id == engineer), true);

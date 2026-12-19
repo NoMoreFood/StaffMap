@@ -687,8 +687,7 @@ namespace StaffMap
             {
                 Trace.WriteLine(exception);
                 oStatusText.Text = "The chart could not be exported.";
-                MessageBox.Show("The chart could not be exported. Check the destination and try again.",
-                    "Staff Map", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageDialog.Show(this, "The chart could not be exported. Check the destination and try again.");
             }
             finally
             {

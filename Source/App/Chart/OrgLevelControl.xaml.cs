@@ -211,8 +211,8 @@ namespace StaffMap
             {
                 string prompt = $"Copy the recipient list ({recipients.Length:N0}) to the clipboard " +
                     "so you can paste it into a new message?";
-                if (MessageBox.Show(prompt, "Email Recipients", MessageBoxButton.YesNo,
-                    MessageBoxImage.Question) == MessageBoxResult.Yes)
+                if (MessageDialog.Show(Application.Current.MainWindow, prompt, "Email Recipients",
+                    MessageBoxButton.YesNo) == MessageBoxResult.Yes)
                     CopyText(string.Join("; ", recipients));
             });
 
@@ -253,8 +253,7 @@ namespace StaffMap
             catch (Exception exception)
             {
                 Trace.WriteLine(exception);
-                MessageBox.Show("The clipboard could not be updated. Try again.", "Staff Map",
-                    MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageDialog.Show(Application.Current.MainWindow, "The clipboard could not be updated. Try again.");
             }
         }
 

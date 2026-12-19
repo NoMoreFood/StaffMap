@@ -1,0 +1,28 @@
+<Window x:Class="StaffMap.MessageDialog" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStartupLocation="CenterOwner" SizeToContent="WidthAndHeight" MinWidth="360"
+        ResizeMode="NoResize" Style="{StaticResource DialogWindow}">
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Padding="20,12" Background="{DynamicResource ChartCanvasBrush}"
+                BorderBrush="{DynamicResource ChartDividerBorderBrush}" BorderThickness="0,1,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <StackPanel.Resources>
+                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                        <Setter Property="MinWidth" Value="84"/>
+                        <Setter Property="Padding" Value="12,5"/>
+                    </Style>
+                </StackPanel.Resources>
+                <Button x:Name="oAccept" Content="_OK"/>
+                <Button x:Name="oNo" Content="_No" Margin="8,0,0,0" Visibility="Collapsed"/>
+                <Button x:Name="oCancel" Content="_Cancel" Margin="8,0,0,0" Visibility="Collapsed"/>
+            </StackPanel>
+        </Border>
+        <DockPanel Margin="20,22">
+            <TextBlock x:Name="oIcon" Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="28"
+                       Foreground="{DynamicResource ChartAccentBrush}" Margin="0,0,14,0"/>
+            <TextBox x:Name="oMessage" IsReadOnly="True" BorderThickness="0" Background="Transparent"
+                     TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Center"/>
+        </DockPanel>
+    </DockPanel>
+</Window>

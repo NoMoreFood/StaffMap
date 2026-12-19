@@ -92,8 +92,8 @@ namespace StaffMap
             }
             if (!string.IsNullOrWhiteSpace(user.Telephone))
                 AddAction("Copy Phone", () => UserStruct.CopyText(user.Telephone));
-            AddAction("View Details", () => MessageBox.Show("Name: " + user.NameText + "\n" + user.ContactDetails,
-                "Person Details", MessageBoxButton.OK, MessageBoxImage.Information));
+            AddAction("View Details", () => MessageDialog.Show(Window.GetWindow(this),
+                "Name: " + user.NameText + "\n" + user.ContactDetails, "Person Details"));
             (Window.GetWindow(this) as MainWindow)?.AddAuthoringMenuItems(ContextMenu, this);
         }
 

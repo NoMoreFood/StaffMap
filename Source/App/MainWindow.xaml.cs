@@ -925,8 +925,7 @@ namespace StaffMap
             catch (Exception exception)
             {
                 Trace.WriteLine(exception);
-                MessageBox.Show("The chart could not be printed. Check the printer and try again.", "Staff Map",
-                    MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageDialog.Show(this, "The chart could not be printed. Check the printer and try again.");
             }
         }
 

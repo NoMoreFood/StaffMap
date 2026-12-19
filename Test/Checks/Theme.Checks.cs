@@ -88,6 +88,24 @@ internal static partial class StaffMapChecks
                 Render(menu, System.IO.Path.Combine(output, mode + "-Menu.png"), 96);
             }
             finally { menu.IsOpen = false; }
+
+            // Open the actual contact acknowledgement after each palette change.
+            Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
+            {
+                var dialog = window.OwnedWindows.OfType<MessageDialog>().Single();
+                var message = (TextBox)dialog.FindName("oMessage");
+                var ok = (Button)dialog.FindName("oAccept");
+                Require(message.Text.Contains(individual.UserStructSource.NameText) && message.IsReadOnly &&
+                    dialog.Background == window.FindResource("ChartSurfaceBrush") &&
+                    message.Foreground == window.FindResource("ChartTextBrush") &&
+                    ok.Background == window.FindResource("ChartControlBrush") && ok.IsDefault && ok.IsCancel,
+                    "Person Details loses the contact, theme or acknowledgement button.");
+                Render(dialog, System.IO.Path.Combine(output, mode + "-PersonDetails.png"), 96);
+                Click(dialog, "oAccept");
+            }));
+            var details = menu.Items.OfType<MenuItem>().Single(item => (string)item.Header == "View Details");
+            details.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, details));
+
             theme.IsDropDownOpen = true;
             try
             {

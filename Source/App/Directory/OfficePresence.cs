@@ -752,8 +752,7 @@ namespace StaffMap
             catch (Exception exception)
             {
                 Trace.WriteLine(exception);
-                MessageBox.Show("The messaging application could not be opened.", "Staff Map",
-                    MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageDialog.Show(Application.Current.MainWindow, "The messaging application could not be opened.");
             }
         }
 

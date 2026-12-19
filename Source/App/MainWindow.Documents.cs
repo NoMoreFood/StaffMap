@@ -85,9 +85,9 @@ namespace StaffMap
         private async Task<bool> CanReplaceDocumentAsync()
         {
             if (!DocumentDirty) return true;
-            var answer = ConfirmSaveChanges?.Invoke() ?? MessageBox.Show(this,
+            var answer = ConfirmSaveChanges?.Invoke() ?? MessageDialog.Show(this,
                 "Save changes to this organization before continuing?", "Save Organization",
-                MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+                MessageBoxButton.YesNoCancel);
             return answer == MessageBoxResult.No ||
                 (answer == MessageBoxResult.Yes && await SaveDocumentAsync());
         }

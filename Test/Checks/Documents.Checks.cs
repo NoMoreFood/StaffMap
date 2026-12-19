@@ -409,11 +409,22 @@ internal static partial class StaffMapChecks
             Require(window.DocumentDirty && window.Title == window.Document.Name + " * - " + appTitle &&
                 Directory.EnumerateFiles(recovery, "*.staffmap").Count() == 1,
                 "A new project lacks its dirty indicator or recovery copy.");
-            window.ConfirmSaveChanges = () => MessageBoxResult.Cancel;
             window.Show();
+            window.ConfirmSaveChanges = null;
+            Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
+            {
+                var dialog = window.OwnedWindows.OfType<MessageDialog>().Single();
+                var cancel = (Button)dialog.FindName("oCancel");
+                Require(cancel.IsVisible && cancel.IsCancel, "The save prompt has no Cancel action.");
+                dialog.FontSize = 18;
+                dialog.UpdateLayout();
+                Render(dialog, System.IO.Path.Combine(output, "Save-Organization.png"), 144);
+                dialog.Close();
+            }));
             window.Close();
             DrainPresenceEvents();
             Require(window.IsVisible && window.DocumentDirty, "Canceling close discards an unsaved project.");
+            window.ConfirmSaveChanges = () => MessageBoxResult.Cancel;
             document = window.Document;
             Complete(window.OpenDocumentAsync(path));
             Require(ReferenceEquals(document, window.Document) && !File.Exists(path + ".lock"),

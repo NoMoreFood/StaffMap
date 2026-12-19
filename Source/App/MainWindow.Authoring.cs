@@ -160,8 +160,8 @@ namespace StaffMap
                     "Shared containers and positions still used elsewhere will be kept. " +
                     "Reporting lines to removed positions will be cleared. You can undo this change.";
             }
-            if (MessageBox.Show(this, message, positionId.HasValue ? "Remove Position" : "Remove Container",
-                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            if (MessageDialog.Show(this, message, positionId.HasValue ? "Remove Position" : "Remove Container",
+                MessageBoxButton.YesNo, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             await EditDocumentAsync(candidate => positionId.HasValue ? candidate.RemovePosition(positionId.Value) :
                 candidate.RemoveDepartment(departmentId), "Removing...", "Removed. Use Undo to restore it.");
         }

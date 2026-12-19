@@ -92,9 +92,22 @@ namespace StaffMap
             }
         }
 
-        internal static bool Apply(string choice, bool windowsDark, bool highContrast)
+        private static bool dark;
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+
+        internal static void ApplyTitleBar(Window window)
         {
-            bool dark = !highContrast && (choice == "Dark" || (choice != "Light" && windowsDark));
+            IntPtr handle = new WindowInteropHelper(window).Handle;
+            if (handle == IntPtr.Zero) return;
+            int enabled = dark ? 1 : 0;
+            DwmSetWindowAttribute(handle, 20, ref enabled, sizeof(int));
+        }
+
+        internal static void Apply(string choice, bool windowsDark, bool highContrast)
+        {
+            dark = !highContrast && (choice == "Dark" || (choice != "Light" && windowsDark));
             var resources = Application.Current.Resources;
 
             // Keep system contrast colors authoritative even when a light or dark override is saved.
@@ -151,7 +164,9 @@ namespace StaffMap
             }
             foreach (string caption in new[] { "ActiveCaptionGradient", "InactiveCaptionGradient" })
                 resources[new ComponentResourceKey(typeof(Ribbon), caption)] = resources["ChartSurfaceBrush"];
-            return dark;
+
+            // Native title bars do not pick up changes to WPF resources.
+            foreach (Window window in Application.Current.Windows) ApplyTitleBar(window);
         }
 
         private static readonly string[] RibbonBackgrounds =
@@ -260,9 +275,6 @@ namespace StaffMap
     {
         private HwndSource themeSource;
 
-        [DllImport("dwmapi.dll")]
-        private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
-
         private void InitializeTheme()
         {
             // Center File menu key tips in the gap between the item label and its shortcut.
@@ -317,13 +329,8 @@ namespace StaffMap
         private void ApplyTheme()
         {
             string choice = (oThemeSelection.SelectedItem as ComboBoxItem)?.Tag as string ?? "System";
-            bool dark = AppTheme.Apply(choice, AppTheme.WindowsUsesDarkMode(), SystemParameters.HighContrast);
+            AppTheme.Apply(choice, AppTheme.WindowsUsesDarkMode(), SystemParameters.HighContrast);
             AppTheme.StyleRibbon(oRibbon);
-            if (themeSource != null)
-            {
-                int enabled = dark ? 1 : 0;
-                DwmSetWindowAttribute(themeSource.Handle, 20, ref enabled, sizeof(int));
-            }
             if (oActiveOrgLevel != null)
                 foreach (var user in Members(oActiveOrgLevel)) user.RefreshTheme();
             HighlightSearch();
