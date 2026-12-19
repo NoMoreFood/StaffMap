@@ -550,8 +550,10 @@ internal static partial class StaffMapChecks
                 last.BringIntoView();
                 DrainPresenceEvents();
                 Point bottom = last.TranslatePoint(new Point(last.ActualWidth, last.ActualHeight), start);
+
+                // BringIntoView can land a floating-point rounding error beyond the viewport at fractional DPI.
                 Require(start.ScrollableHeight > 0 && last.ActualWidth > 100 &&
-                    bottom.X <= start.ActualWidth && bottom.Y <= start.ActualHeight,
+                    bottom.X <= start.ActualWidth && bottom.Y <= start.ActualHeight + .001,
                     "A narrow start screen clips recent imports or cannot scroll to the last entry.");
                 start.ScrollToTop();
                 DrainPresenceEvents();
