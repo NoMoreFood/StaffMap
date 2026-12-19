@@ -24,7 +24,11 @@ internal static partial class StaffMapChecks
             var ribbon = (Ribbon)window.FindName("oRibbon");
             var theme = (ComboBox)window.FindName("oThemeSelection");
             var check = (RibbonCheckBox)window.FindName("oShowTelephone");
+            var layouts = LayoutButtons(window);
+            var overview = layouts["TeamOverview"];
+            var refresh = (RibbonMenuButton)window.FindName("oRefreshData");
             var home = (RibbonTab)ribbon.Items[0];
+            overview.IsChecked = true;
 
             // Theme changes must repaint the native glyph and retain its real toggle behavior.
             foreach (string mode in new[] { "Light", "Dark", "Light" })
@@ -35,6 +39,22 @@ internal static partial class StaffMapChecks
                 theme.SelectedValue = mode;
                 window.UpdateLayout();
                 CheckRibbonCaptions(home);
+
+                // A selected layout should have one themed outline and room on both sides of its caption.
+                var borders = Descendants<Border>(overview).ToList();
+                var label = Descendants<TextBlock>(overview).Single(text => text.IsVisible &&
+                    text.Text == overview.Label);
+                var first = label.ContentStart.GetCharacterRect(LogicalDirection.Forward).TopLeft;
+                var last = label.ContentEnd.GetCharacterRect(LogicalDirection.Backward).TopRight;
+                double left = label.TranslatePoint(first, overview).X;
+                double right = overview.ActualWidth - label.TranslatePoint(last, overview).X;
+                Require(borders.Any(border => border.Background == window.FindResource("ChartSelectedBrush") &&
+                    border.BorderBrush == window.FindResource("ChartAccentBrush")) &&
+                    !borders.Any(border => border.BorderBrush is GradientBrush || border.Background is GradientBrush),
+                    "The selected layout has a second highlight or stale theme colors.");
+                Require(Math.Min(left, right) >= 4 && Math.Abs(left - right) <= 3,
+                    "The selected layout caption is off-center or too close to the border.");
+
                 foreach (RibbonTab tab in ribbon.Items)
                     foreach (RibbonGroup group in tab.Items)
                         foreach (var item in group.Items.OfType<DependencyObject>().Where(item =>
@@ -58,6 +78,24 @@ internal static partial class StaffMapChecks
                     overlay.Visibility == Visibility.Collapsed && mark.Stroke == null &&
                     check.Foreground == window.FindResource("ChartTextBrush"),
                     "A ribbon checkbox retains a pale surface, glass overlay, or stale theme color.");
+
+                // Check the directory refresh popup after each theme switch.
+                refresh.IsDropDownOpen = true;
+                try
+                {
+                    DrainPresenceEvents();
+                    var popup = (Popup)refresh.Template.FindName("PART_Popup", refresh);
+                    var background = (Border)refresh.Template.FindName("SubMenuInnerBorder", refresh);
+                    var fill = (Shape)refresh.Template.FindName("OverlayRect", refresh);
+                    var item = (RibbonMenuItem)refresh.Items[0];
+                    var sidebar = (Panel)item.Template.FindName("SideBarOverlay", item);
+                    var brush = window.FindResource("ChartSurfaceBrush");
+                    Require(item.IsVisible && background.Background == brush && fill.Fill == brush &&
+                        sidebar.Background == brush && item.Foreground == window.FindResource("ChartTextBrush"),
+                        "Refresh From AD retains a fixed background or stale text color.");
+                    Render((FrameworkElement)popup.Child, System.IO.Path.Combine(output, mode + "-Refresh.png"), 144);
+                }
+                finally { refresh.IsDropDownOpen = false; }
 
                 check.IsChecked = false;
                 WaitForRibbonGlyph(mark, false);

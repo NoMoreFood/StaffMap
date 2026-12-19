@@ -192,10 +192,33 @@ namespace StaffMap
                 if (control.Template.FindName("PART_Header", control) is FrameworkElement header)
                 {
                     header.MaxHeight = double.PositiveInfinity;
-                    header.Margin = new Thickness(2, 3, 2, 4);
+                    header.Margin = new Thickness(2, 1, 2, 4);
                 }
                 foreach (object item in group.Items)
-                    if (item is RibbonCheckBox checkBox) StyleRibbon(checkBox);
+                    if (item is RibbonCheckBox || item is RibbonMenuButton || item is RibbonToggleButton)
+                        StyleRibbon((Control)item);
+            }
+            else if (control is RibbonMenuButton menu)
+            {
+                foreach (object item in menu.Items)
+                    if (item is RibbonMenuItem entry) StyleRibbon(entry);
+            }
+            else if (control is RibbonToggleButton)
+            {
+                // Leave selection and focus to the themed outer border without the native gold rim and gloss.
+                if (control.Template.FindName("InnerBorder", control) is Border inner)
+                {
+                    if (highContrast) inner.ClearValue(Border.BorderBrushProperty);
+                    else inner.BorderBrush = null;
+                }
+                if (control.Template.FindName("MiddleBorder", control) is Border middle)
+                {
+                    if (highContrast) middle.ClearValue(Border.BackgroundProperty);
+                    else middle.Background = null;
+                }
+
+                // Center the icon and caption together without reserving an empty second line.
+                if (control.Template.FindName("Grid", control) is Grid caption) caption.MinHeight = 0;
             }
             else if (control is RibbonCheckBox)
             {

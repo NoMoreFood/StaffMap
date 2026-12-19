@@ -102,8 +102,15 @@
                     <Setter Property="Margin" Value="4,0"/>
                 </Style>
                 <Style TargetType="RibbonToggleButton">
-                    <Setter Property="MinWidth" Value="68"/>
                     <Setter Property="Margin" Value="2,0"/>
+                    <Style.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="CheckedBackground" Value="{DynamicResource ChartHoverBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter Property="CheckedBorderBrush" Value="{DynamicResource ChartTextBrush}"/>
+                        </Trigger>
+                    </Style.Triggers>
                 </Style>
                 <Style TargetType="RibbonButton">
                     <Setter Property="Margin" Value="2,1"/>
@@ -198,7 +205,12 @@
                 <RibbonGroup x:Name="oLayoutStyleGroup" Header="Layout" LargeImageSource="{StaticResource TreeIcon}">
                     <RibbonGroup.Resources>
                         <Style TargetType="RibbonTwoLineText">
-                            <Setter Property="Padding" Value="4,0,0,0"/>
+                            <Setter Property="Padding" Value="4,0"/>
+                            <Style.Triggers>
+                                <Trigger Property="Text" Value="{x:Null}">
+                                    <Setter Property="Padding" Value="0"/>
+                                </Trigger>
+                            </Style.Triggers>
                         </Style>
                     </RibbonGroup.Resources>
                     <RibbonToggleButton x:Name="oLayoutTreeVertical" Label="Tree" ToolTipTitle="Vertical Tree"

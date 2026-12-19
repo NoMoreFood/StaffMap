@@ -90,6 +90,10 @@ internal static partial class StaffMapChecks
     private static readonly string[] StandardLayouts =
         { "oLayoutVerticalCondensed", "oLayoutTreeVertical", "oLayoutHorizontalCondensed" };
 
+    private static Dictionary<string, RibbonToggleButton> LayoutButtons(MainWindow window) =>
+        ((RibbonGroup)window.FindName("oLayoutStyleGroup")).Items.OfType<RibbonToggleButton>()
+            .ToDictionary(button => (string)button.Tag);
+
     private static FieldInfo WindowField(string name) =>
         typeof(MainWindow).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
 
@@ -489,12 +493,7 @@ internal static partial class StaffMapChecks
         Require(((FrameworkElement)window.FindName("oOrganizationSpacingRow")).Visibility == Visibility.Collapsed,
             "Organization spacing is offered without a chart.");
         WindowField("oActiveOrgLevel").SetValue(window, organization);
-        var buttons = new Dictionary<string, RibbonToggleButton>
-        {
-            { "VerticalTree", (RibbonToggleButton)window.FindName("oLayoutTreeVertical") },
-            { "VerticalCondensed", (RibbonToggleButton)window.FindName("oLayoutVerticalCondensed") },
-            { "HorizontalCondensed", (RibbonToggleButton)window.FindName("oLayoutHorizontalCondensed") }
-        };
+        var buttons = LayoutButtons(window);
         ((TextBlock)window.FindName("oStatusText")).Text = organization.Description;
         Layout(content, 1180, 720);
         for (int pass = 0; pass < 3; pass++)
