@@ -298,6 +298,14 @@
                             <Setter TargetName="Surface" Property="TextElement.Foreground"
                                     Value="{DynamicResource ChartSelectedTextBrush}"/>
                         </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="Selector.IsSelected" Value="True"/>
+                                <Condition Property="IsMouseOver" Value="True"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Surface" Property="Background"
+                                    Value="{DynamicResource ChartSelectedHoverBrush}"/>
+                        </MultiTrigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Surface" Property="Background"
                                     Value="{DynamicResource ChartSelectedBrush}"/>
@@ -309,6 +317,14 @@
                                     Value="{DynamicResource ChartAccentBrush}"/>
                             <Setter TargetName="Surface" Property="BorderThickness" Value="1"/>
                         </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="Selector.IsSelected" Value="True"/>
+                                <Condition Property="IsKeyboardFocused" Value="True"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Surface" Property="BorderBrush"
+                                    Value="{DynamicResource ChartTextBrush}"/>
+                        </MultiTrigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.5"/>
                         </Trigger>

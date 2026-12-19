@@ -170,6 +170,10 @@ namespace StaffMap
             };
             Loaded += MainWindow_Loaded;
             oChartArea.SizeChanged += (sender, args) => oMetricsPanel.MaxWidth = Math.Floor(args.NewSize.Width / 2);
+
+            // Reserve a readable status even when the connected chat application has a long name.
+            oStatusMessages.SizeChanged += (sender, args) =>
+                oPresenceStatus.MaxWidth = Math.Max(0, args.NewSize.Width - 72);
             SizeChanged += Window_SizeChanged;
             Closed += (sender, args) =>
             {
@@ -576,6 +580,15 @@ namespace StaffMap
             }, DispatcherPriority.Loaded);
         }
 
+        private void SetFittedView((bool WidthOnly, double Maximum)? view)
+        {
+            // Show which fit mode will be reapplied on resize until the user pans or zooms.
+            if (fittedView == view) return;
+            fittedView = view;
+            Selector.SetIsSelected(oFit, view?.WidthOnly == false);
+            Selector.SetIsSelected(oFitWidth, view?.WidthOnly == true);
+        }
+
         private void SizeViewToContent(bool widthOnly = false, double maximum = 1.5)
         {
             if (oCanvas.Children.Count == 0) return;
@@ -599,7 +612,7 @@ namespace StaffMap
                     top = Math.Min(top, bounds.Top * oSlider.Value - oScrollViewer.ViewportHeight * .025);
                 oScrollViewer.ScrollToVerticalOffset(top);
                 oScrollViewer.UpdateLayout();
-                fittedView = (widthOnly, maximum);
+                SetFittedView((widthOnly, maximum));
             }
             finally
             {
@@ -879,7 +892,7 @@ namespace StaffMap
             if (e.HorizontalChange != 0 || e.VerticalChange != 0)
             {
                 DismissContactDetails();
-                if (!bFitting && e.ViewportHeightChange == 0 && e.ViewportWidthChange == 0) fittedView = null;
+                if (!bFitting && e.ViewportHeightChange == 0 && e.ViewportWidthChange == 0) SetFittedView(null);
             }
             if (bFitting || (e.ExtentHeightChange == 0 && e.ExtentWidthChange == 0)) return;
             Point? before = lastMousePositionOnTarget ?? lastCenterPositionOnTarget;
@@ -907,7 +920,7 @@ namespace StaffMap
         {
             DismissContactDetails();
             if (bFitting || oScrollViewer == null) return;
-            fittedView = null;
+            SetFittedView(null);
             lastCenterPositionOnTarget = oScrollViewer.TranslatePoint(
                 new Point(oScrollViewer.ViewportWidth / 2, oScrollViewer.ViewportHeight / 2), oCanvas);
         }

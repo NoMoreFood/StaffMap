@@ -67,6 +67,11 @@
             <Setter Property="Padding" Value="7,2"/>
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Style.Triggers>
+                <Trigger Property="Selector.IsSelected" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource ChartSelectedBrush}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource ChartAccentBrush}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource ChartSelectedTextBrush}"/>
+                </Trigger>
                 <Trigger Property="IsPressed" Value="True">
                     <Setter Property="BorderBrush" Value="{DynamicResource ChartAccentBrush}"/>
                 </Trigger>
@@ -77,6 +82,62 @@
             <Setter Property="MinHeight" Value="30"/>
             <Setter Property="Padding" Value="0"/>
         </Style>
+        <ControlTemplate x:Key="ZoomSlider" TargetType="Slider">
+            <Border x:Name="FocusRing" CornerRadius="3" BorderThickness="1" BorderBrush="Transparent">
+                <Grid>
+                    <Border Height="4" CornerRadius="2" Margin="8,0" Background="{DynamicResource ChartBorderBrush}"/>
+                    <Track x:Name="PART_Track">
+                        <Track.DecreaseRepeatButton>
+                            <RepeatButton Focusable="False" Command="Slider.DecreaseLarge">
+                                <RepeatButton.Template>
+                                    <ControlTemplate TargetType="RepeatButton">
+                                        <Grid Background="Transparent">
+                                            <Border Height="4" CornerRadius="2" Margin="6,0,-8,0"
+                                                    Background="{DynamicResource ChartAccentBrush}"/>
+                                        </Grid>
+                                    </ControlTemplate>
+                                </RepeatButton.Template>
+                            </RepeatButton>
+                        </Track.DecreaseRepeatButton>
+                        <Track.Thumb>
+                            <Thumb Width="18" Focusable="False">
+                                <Thumb.Template>
+                                    <ControlTemplate TargetType="Thumb">
+                                        <Grid Background="Transparent">
+                                            <Border x:Name="Grip" Height="18" CornerRadius="9" BorderThickness="3"
+                                                    Background="{DynamicResource ChartAccentBrush}"
+                                                    BorderBrush="{DynamicResource ChartSurfaceBrush}"/>
+                                        </Grid>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Grip" Property="BorderThickness" Value="1"/>
+                                            </Trigger>
+                                            <Trigger Property="IsDragging" Value="True">
+                                                <Setter TargetName="Grip" Property="BorderThickness" Value="4"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+                        </Track.Thumb>
+                        <Track.IncreaseRepeatButton>
+                            <RepeatButton Focusable="False" Command="Slider.IncreaseLarge" Opacity="0"/>
+                        </Track.IncreaseRepeatButton>
+                    </Track>
+                </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="FocusRing" Property="Background" Value="{DynamicResource ChartHoverBrush}"/>
+                </Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter TargetName="FocusRing" Property="BorderBrush" Value="{DynamicResource ChartAccentBrush}"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.5"/>
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
         <DataTemplate x:Key="ToolbarButtonContent">
             <StackPanel Orientation="Horizontal">
                 <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -878,30 +939,46 @@
                 </ScrollViewer>
             </Border>
         </Grid>
-        <Border Grid.Row="3" Background="{DynamicResource ChartSurfaceBrush}"
+        <Border x:Name="oStatusBar" Grid.Row="3" Background="{DynamicResource ChartSurfaceBrush}"
                 BorderBrush="{DynamicResource ChartBorderBrush}"
                 BorderThickness="0,1,0,0">
             <Grid>
-                <Grid Margin="16,6">
+                <Grid Margin="12,5">
+                    <Grid.Resources>
+                        <Style TargetType="Button" BasedOn="{StaticResource BarButton}">
+                            <Setter Property="MinHeight" Value="26"/>
+                            <Setter Property="Padding" Value="6,2"/>
+                        </Style>
+                    </Grid.Resources>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="0.35*" MinWidth="64" MaxWidth="140"/>
+                        <ColumnDefinition Width="0.27*" MinWidth="70" MaxWidth="144"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="oStatusText" Text="Ready" VerticalAlignment="Center"
-                               TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
-                    <Button x:Name="oPresenceStatus" Grid.Column="1" Content="Presence Unavailable"
-                            Click="ReconnectPresence_Click" ToolTip="Reconnect To The Office Chat App"
-                            BorderThickness="0" Background="Transparent"
-                            Foreground="{DynamicResource ChartSecondaryTextBrush}" Margin="0,0,12,0"/>
-                    <StackPanel x:Name="oZoomPanel" Grid.Column="2" Orientation="Horizontal" IsEnabled="False">
-                        <StackPanel x:Name="oOrganizationSpacingRow" Orientation="Horizontal" Margin="0,0,12,0"
+                    <DockPanel x:Name="oStatusMessages">
+                        <Button x:Name="oPresenceStatus" DockPanel.Dock="Right" Content="Presence Unavailable"
+                                Click="ReconnectPresence_Click" ToolTip="Reconnect To The Office Chat App"
+                                Foreground="{DynamicResource ChartSecondaryTextBrush}" Margin="0,0,6,0" Padding="4,2">
+                            <Button.ContentTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis"/>
+                                </DataTemplate>
+                            </Button.ContentTemplate>
+                        </Button>
+                        <Grid Margin="0,0,6,0" ToolTip="{Binding Text, ElementName=oStatusText}">
+                            <TextBlock x:Name="oStatusText" Text="Ready" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"/>
+                        </Grid>
+                    </DockPanel>
+                    <StackPanel x:Name="oZoomPanel" Grid.Column="1" Orientation="Horizontal" IsEnabled="False">
+                        <Border Width="1" Height="18" Margin="0,0,10,0"
+                                Background="{DynamicResource ChartBorderBrush}"/>
+                        <StackPanel x:Name="oOrganizationSpacingRow" Orientation="Horizontal" Margin="0,0,8,0"
                                     Visibility="Collapsed">
                             <Label Content="_Spacing" Target="{Binding ElementName=oOrganizationSpacing}"
                                    Padding="0,0,6,0" VerticalAlignment="Center"/>
-                            <ComboBox x:Name="oOrganizationSpacing" MinWidth="66" IsEditable="False" SelectedIndex="4"
+                            <ComboBox x:Name="oOrganizationSpacing" MinWidth="74" IsEditable="False" SelectedIndex="4"
                                       ItemStringFormat="{}{0:0%}" SelectionChanged="DisplayOption_Changed"
                                       ToolTip="Space Between Organizations"
                                       AutomationProperties.Name="Organization Spacing">
@@ -916,20 +993,25 @@
                         </StackPanel>
                         <Button x:Name="oFit" Tag="&#xE9A6;" ContentTemplate="{StaticResource ToolbarButtonContent}"
                                 Content="Fit" Click="Fit_Click" MinWidth="48" ToolTip="Fit Entire Chart"/>
-                        <Button x:Name="oFitWidth" Click="Fit_Click" Margin="4,0,12,0"
+                        <Button x:Name="oFitWidth" Click="Fit_Click" Margin="2,0,6,0"
                                 AutomationProperties.Name="Fit Width" ToolTip="Fit Chart to Window Width">
                             <StackPanel Orientation="Horizontal">
-                                <Path Style="{StaticResource ChartActionIcon}" Margin="0,0,5,0"
+                                <Path Style="{StaticResource ChartActionIcon}" Margin="0,0,6,0"
                                       Data="M 1,3 V 13 M 15,3 V 13 M 3,8 H 13 M 6,5 L 3,8 6,11 M 10,5 L 13,8 10,11"/>
                                 <TextBlock Text="Fit Width" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
                     </StackPanel>
-                    <Slider x:Name="oSlider" Grid.Column="3" Minimum=".05" Maximum="5" Value="1"
-                            IsEnabled="{Binding IsEnabled, ElementName=oZoomPanel}" VerticalAlignment="Center"
+                    <Slider x:Name="oSlider" Grid.Column="2" Minimum=".05" Maximum="5" Value="1"
+                            IsEnabled="{Binding IsEnabled, ElementName=oZoomPanel}"
+                            Template="{StaticResource ZoomSlider}" FocusVisualStyle="{x:Null}"
                             ValueChanged="oSlider_ValueChanged" AutomationProperties.Name="Zoom"/>
-                    <TextBlock Grid.Column="4" Text="{Binding Value, ElementName=oSlider, StringFormat={}{0:0%}}"
-                               MinWidth="48" TextAlignment="Right" VerticalAlignment="Center"/>
+                    <Grid Grid.Column="3" Margin="4,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Maximum, ElementName=oSlider, StringFormat={}{0:0%}}"
+                                   Visibility="Hidden"/>
+                        <TextBlock x:Name="oZoomValue" TextAlignment="Right"
+                                   Text="{Binding Value, ElementName=oSlider, StringFormat={}{0:0%}}"/>
+                    </Grid>
                 </Grid>
                 <local:BusyAnimation x:Name="oProgress" Height="4" VerticalAlignment="Top" IsHitTestVisible="False"
                                      IsIndeterminate="False" Foreground="{DynamicResource ChartAccentBrush}"

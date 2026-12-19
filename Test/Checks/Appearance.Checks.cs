@@ -9,6 +9,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Controls.Ribbon;
+using System.Windows.Input;
 using System.Windows.Media;
 
 internal static partial class StaffMapChecks
@@ -46,9 +47,16 @@ internal static partial class StaffMapChecks
             window.Show();
             Complete(ImportFixture(window, MergerFixture()));
             var toolbar = (FrameworkElement)window.FindName("oToolbar");
+            var statusBar = (FrameworkElement)window.FindName("oStatusBar");
             var search = (TextBox)window.FindName("oSearch");
             var next = (Button)window.FindName("oSearchNext");
             var levels = (ComboBox)window.FindName("oVisibleLevels");
+            var fit = (Button)window.FindName("oFit");
+            var width = (Button)window.FindName("oFitWidth");
+            var zoom = (Slider)window.FindName("oSlider");
+            var presence = (Button)window.FindName("oPresenceStatus");
+            var status = (TextBlock)window.FindName("oStatusText");
+            var value = (TextBlock)window.FindName("oZoomValue");
             Rect Bounds(FrameworkElement item) => new Rect(item.TranslatePoint(new Point(), window), item.RenderSize);
 
             foreach (string mode in new[] { "Light", "Dark" })
@@ -66,9 +74,48 @@ internal static partial class StaffMapChecks
                     "The match count moves the chart tools.");
                 CheckHover(next, "ChartHoverBrush");
                 CheckHover((Button)window.FindName("oClearSearch"), "ChartHoverBrush");
+                CheckHover(presence, "ChartHoverBrush");
                 Render(toolbar, Path.Combine(output, mode + "-Toolbar.png"), 144);
                 search.Clear();
+
+                // Highlight the active fit mode until a manual zoom takes over.
+                Click(window, "oFit");
+                DrainPresenceEvents();
+                CheckHover(fit, "ChartSelectedHoverBrush");
+                Click(window, "oFitWidth");
+                DrainPresenceEvents();
+                Require(!Selector.GetIsSelected(fit) && Selector.GetIsSelected(width) &&
+                    width.Background == window.FindResource("ChartSelectedBrush"), "Fit Width lost its selection.");
+                CheckHover(width, "ChartSelectedHoverBrush");
+                Render(statusBar, Path.Combine(output, mode + "-StatusBar.png"), 144);
+                var track = (Track)zoom.Template.FindName("PART_Track", zoom);
+                double before = zoom.Value;
+                track.Thumb.RaiseEvent(new DragDeltaEventArgs(-10, 0) { RoutedEvent = Thumb.DragDeltaEvent });
+                Require(zoom.Value < before && !Selector.GetIsSelected(width),
+                    "Dragging the zoom slider failed to release Fit Width.");
+                before = zoom.Value;
+                zoom.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window),
+                    Environment.TickCount, Key.Right) { RoutedEvent = Keyboard.KeyDownEvent });
+                Require(zoom.Value > before, "The zoom slider ignores the Right Arrow key.");
             }
+
+            // Allow long provider and status messages without losing the end of the zoom scale.
+            window.FontFamily = new FontFamily("Consolas");
+            presence.Content = "Microsoft Teams Presence";
+            status.Text = "Matching positions. Containers remain visible for context.";
+            zoom.Value = zoom.Minimum;
+            DrainPresenceEvents();
+            var slider = Bounds(zoom);
+            zoom.Value = zoom.Maximum;
+            window.UpdateLayout();
+            Require(status.ActualWidth > 48 && Bounds(status).Right < Bounds(presence).Left &&
+                Bounds(presence).Right < Bounds((FrameworkElement)window.FindName("oOrganizationSpacingRow")).Left &&
+                Bounds(width).Right < slider.Left && slider == Bounds(zoom) && slider.Right < Bounds(value).Left &&
+                Bounds(value).Right <= window.ActualWidth && value.Text == "500%",
+                "Long messages overlap the zoom controls or move the slider at maximum zoom.");
+            CheckSingleLine(value, (FrameworkElement)window.Content);
+            Require((string)((Grid)status.Parent).ToolTip == status.Text, "The full status message is unavailable.");
+            Render(statusBar, Path.Combine(output, "StatusBar-LargeText.png"), 144);
         });
     }
 

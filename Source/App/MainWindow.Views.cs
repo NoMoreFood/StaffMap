@@ -362,7 +362,7 @@ namespace StaffMap
 
         private void RestoreViewport(double horizontal, double vertical, double zoom)
         {
-            fittedView = null;
+            SetFittedView(null);
             Rect bounds = VisualTreeHelper.GetDescendantBounds(oCanvas);
             oScrollViewer.ScrollToHorizontalOffset((bounds.Left + horizontal) * zoom);
             oScrollViewer.ScrollToVerticalOffset((bounds.Top + vertical) * zoom);
