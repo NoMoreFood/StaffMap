@@ -135,11 +135,13 @@ namespace StaffMap
             else oDisplayName.FontWeight = FontWeights.SemiBold;
             fields.Children.Insert(0, heading);
 
-            var margin = new Thickness(indent, compact ? 1 : 3, 0, 0);
+            // Tighten stacked text by half the font's extra line spacing. Keep badges separate.
+            double leading = Math.Max(0, FontFamily.LineSpacing - 1) * (FontSize - 1);
+            var margin = new Thickness(indent, compact ? -leading / 2 : 3, 0, 0);
             foreach (FrameworkElement element in fields.Children)
             {
                 if (element == heading) continue;
-                element.Margin = margin;
+                element.Margin = compact && element is Border ? new Thickness(indent, 1, 0, 0) : margin;
                 if (!compact || !(element is TextBlock field)) continue;
                 field.FontSize = FontSize - 1;
                 field.FontWeight = FontWeights.Normal;
