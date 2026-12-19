@@ -47,6 +47,7 @@ namespace StaffMap
         }
 
         private readonly List<RecentImport> recentImports = new List<RecentImport>();
+        private readonly string startupProject;
         private readonly Func<IEnumerable<string>, Action<int>, OrgLevelConstruction.OrgLevel> importGroups;
         private readonly Func<string, List<OrganizationGroup>> findOrganizations;
         private Task<List<OrganizationGroup>> directoryDiscovery;
@@ -72,7 +73,7 @@ namespace StaffMap
             Interval = TimeSpan.FromSeconds(15)
         };
 
-        public MainWindow() : this(true)
+        public MainWindow() : this(true, startupProject: Environment.GetCommandLineArgs().Skip(1).FirstOrDefault())
         {
             // Keep Restore Down and the window controls on screen on smaller desktops.
             Rect area = SystemParameters.WorkArea;
@@ -88,8 +89,9 @@ namespace StaffMap
         internal MainWindow(bool persistPreferences,
             Func<IEnumerable<string>, Action<int>, OrgLevelConstruction.OrgLevel> importGroups = null,
             Func<string, List<OrganizationGroup>> findOrganizations = null,
-            Func<UserStruct, Rect, bool> tryShowContactCard = null)
+            Func<UserStruct, Rect, bool> tryShowContactCard = null, string startupProject = null)
         {
+            this.startupProject = startupProject;
             this.importGroups = importGroups ?? OrgLevelConstruction.CreateOrgLevelsFromGroups;
             this.findOrganizations = findOrganizations;
             oPresence = new OfficePresence(Dispatcher);
@@ -256,6 +258,9 @@ namespace StaffMap
                 InsetFrame();
             }
             oPresenceTimer.Start();
+
+            // Opening a project starts presence updates and skips the start screen's directory lookup.
+            if (!string.IsNullOrWhiteSpace(startupProject) && await OpenDocumentAsync(startupProject)) return;
             await Task.WhenAll(DiscoverOrganizationsAsync(preload: true), RefreshPresenceAsync());
         }
 

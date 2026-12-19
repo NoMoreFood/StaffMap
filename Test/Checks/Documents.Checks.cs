@@ -55,7 +55,7 @@ internal static partial class StaffMapChecks
         document.Departments[0].Members.Add(vacancy.Id);
         var unassigned = new OrganizationPerson { Name = "Unassigned Person", DisplayName = "Unassigned Person" };
         document.People.Add(unassigned);
-        string path = System.IO.Path.Combine(directory, "Roundtrip.staffmap");
+        string path = System.IO.Path.Combine(directory, "Round Trip.staffmap");
         using (var file = OrganizationFile.Create(path)) file.Save(document);
 
         OrganizationDocument opened;
@@ -312,6 +312,30 @@ internal static partial class StaffMapChecks
 
     private static void CheckDocumentWindow(string directory, string path, string output)
     {
+        // Launching with a project should work offline and leave the start screen usable after a failed open.
+        foreach (string project in new[] { path, System.IO.Path.Combine(directory, "Broken.staffmap") })
+        {
+            var startup = new MainWindow(false, startupProject: project,
+                findOrganizations: prefix => throw new IOException("Directory unavailable"))
+            {
+                ShowActivated = false, ShowInTaskbar = false,
+                WindowState = WindowState.Normal, Left = -2000, Top = -2000
+            };
+            try
+            {
+                startup.Show();
+                WaitForEdit(startup);
+                bool opened = project == path;
+                Require(((FrameworkElement)startup.FindName("oStartScreen")).IsVisible != opened &&
+                    ((FrameworkElement)startup.FindName("oErrorBanner")).IsVisible != opened &&
+                    ((Ribbon)startup.FindName("oRibbon")).IsEnabled && !startup.DocumentDirty &&
+                    (opened ? startup.Document?.People.Count == 2 && File.Exists(path + ".lock") &&
+                        startup.Title.Contains(System.IO.Path.GetFileName(path)) : startup.Document == null),
+                    "Opening a startup project lost its title, ownership or error recovery.");
+            }
+            finally { startup.Close(); }
+        }
+
         WithWindow(window =>
         {
             string recovery = System.IO.Path.Combine(directory, "Recovery");
