@@ -95,10 +95,11 @@ namespace StaffMap
                 if (pending.Count == 0) return;
                 current = pending.Dequeue();
             }
+            var previous = CaptureView();
             focusPath.Clear();
             for (; current != null; current = parents[current]) focusPath.Add(current);
             focusPath.Reverse();
-            ShowFocusedDepartment();
+            ShowFocusedDepartment(previous: previous);
         }
 
         private async void Authoring_Click(object sender, RoutedEventArgs e)

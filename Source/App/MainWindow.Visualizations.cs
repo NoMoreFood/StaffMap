@@ -98,6 +98,9 @@ namespace StaffMap
         private static bool IsPersonView(OrgLayoutStyle style) =>
             style == OrgLayoutStyle.PersonFocus || style == OrgLayoutStyle.RelationshipNetwork;
 
+        private static bool IsPersonView(string name) =>
+            Enum.TryParse(name, out OrgLayoutStyle style) && IsPersonView(style);
+
         private static bool IsOrthogonalTree(OrgLayoutStyle style) =>
             style == OrgLayoutStyle.VerticalTree || style == OrgLayoutStyle.HorizontalTree ||
             style == OrgLayoutStyle.PairedLeafTree;
@@ -142,17 +145,18 @@ namespace StaffMap
 
         private void FocusPerson_Changed(object sender, SelectionChangedEventArgs e)
         {
-            if (configuringVisualization || bBusy || !(oFocusPerson.SelectedItem is UserStruct user)) return;
-            focusedPositionId = user.PositionId;
-            GenerateLayout();
+            if (!configuringVisualization && oFocusPerson.SelectedItem is UserStruct user)
+                FocusVisualizationPerson(user);
         }
 
         private void FocusVisualizationPerson(UserStruct user)
         {
             if (bBusy) return;
+            var previous = CaptureView();
             focusedPositionId = user.PositionId;
-            if (SelectedLayout != OrgLayoutStyle.RelationshipNetwork) SelectLayout(nameof(OrgLayoutStyle.PersonFocus));
+            if (!IsPersonView(SelectedLayout)) SelectLayout(nameof(OrgLayoutStyle.PersonFocus));
             GenerateLayout();
+            RecordFocusChange(previous);
         }
 
         private TextBlock VisualizationText(string text, bool heading = false, bool group = false)
@@ -613,12 +617,13 @@ namespace StaffMap
                     button.Click += (sender, args) =>
                     {
                         if (bBusy) return;
+                        var previous = CaptureView();
                         filterSite = site;
                         if (filterOccupancy == AllPositions) filterOccupancy = FilledPositions;
                         ConfigureFilters(focusPath.First(), false);
                         SelectLayout(nameof(OrgLayoutStyle.Outline));
                         foreach (var child in OrgLevelConstruction.Levels(level)) child.IsCollapsed = false;
-                        ShowFocusedDepartment(path);
+                        ShowFocusedDepartment(path, previous);
                     };
                     cell.Children.Add(button);
                     Cell(cell, row, column.Index);

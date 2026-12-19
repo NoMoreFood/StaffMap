@@ -484,6 +484,18 @@
                             <Setter Property="MinHeight" Value="30"/>
                         </Style>
                     </WrapPanel.Resources>
+                    <StackPanel Orientation="Horizontal" Margin="0,2,16,2">
+                        <Button x:Name="oBack" Width="30" Padding="0" Margin="0,0,2,0"
+                                IsEnabled="False" Click="Navigate_Click" ToolTip="Back (Alt+Left)"
+                                AutomationProperties.Name="Back">
+                            <TextBlock Text="&#xE72B;" FontFamily="Segoe MDL2 Assets" FontSize="14"/>
+                        </Button>
+                        <Button x:Name="oForward" Width="30" Padding="0"
+                                IsEnabled="False" Click="Navigate_Click" ToolTip="Forward (Alt+Right)"
+                                AutomationProperties.Name="Forward">
+                            <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="14"/>
+                        </Button>
+                    </StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,2,20,2">
                         <Label Content="F_ind" Target="{Binding ElementName=oSearch}" Padding="0,0,8,0"
                                VerticalAlignment="Center"/>

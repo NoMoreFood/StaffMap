@@ -206,8 +206,8 @@ internal static partial class StaffMapChecks
         Require(status.ActualWidth > 40 && fitWidth.IsEnabled && zoom.IsEnabled &&
             fitWidth.TranslatePoint(new Point(fitWidth.ActualWidth, 0), zoom).X <= 0,
             "Fit Width crowds out the status or overlaps the zoom slider at large text sizes.");
-        var tools = new[] { "oSearch", "oSearchPrevious", "oSearchNext", "oSearchStatus", "oClearSearch",
-            "oExpandAll", "oCollapseAll", "oVisibleLevels" }
+        var tools = new[] { "oBack", "oForward", "oSearch", "oSearchPrevious", "oSearchNext", "oSearchStatus",
+            "oClearSearch", "oExpandAll", "oCollapseAll", "oVisibleLevels" }
             .Select(name => (FrameworkElement)window.FindName(name)).ToArray();
         foreach (var tool in tools)
         {
@@ -221,6 +221,7 @@ internal static partial class StaffMapChecks
         }
         window.Close();
         CheckTreeDisclosure(output);
+        CheckFocusHistory(output);
 
         // Context menus expose only actions supported by the selected person's data.
         var contact = new OrgIndividual(person);
@@ -238,6 +239,91 @@ internal static partial class StaffMapChecks
             "The individual contact menu accepts an injected recipient.");
         CheckPreferences();
         CheckImageExport(output);
+    }
+
+    private static void CheckFocusHistory(string output)
+    {
+        WithWindow(window =>
+        {
+            window.Show();
+            var document = MergerFixture();
+            var company = document.Departments.Single(entry => entry.Name == "Company B");
+            var shared = document.Departments.Single(entry => entry.Name == "Shared Services");
+            shared.Managers.Add(document.Departments.Single(entry => entry.Name == "Company A").Managers.Single());
+            Complete(ImportFixture(window, document));
+            Complete(window.SaveDocumentAsync(true, Path.Combine(output, "Navigation.staffmap")));
+            var canvas = (Canvas)window.FindName("oCanvas");
+            var back = (Button)window.FindName("oBack");
+            var forward = (Button)window.FindName("oForward");
+            var breadcrumbs = (Panel)window.FindName("oBreadcrumbs");
+            var department = (ComboBox)window.FindName("oBuildDepartment");
+            var picker = (ComboBox)window.FindName("oFocusPerson");
+            var zoom = (Slider)window.FindName("oSlider");
+            var layouts = LayoutButtons(window);
+            Require(!back.IsEnabled && !forward.IsEnabled, "A new chart has navigation history.");
+
+            // Visit the shared team through its longer path, then return through its breadcrumb.
+            var occurrence = Descendants<OrgLevelControl>(canvas).Single(card =>
+                card.Organization.DocumentId == shared.Id &&
+                card.ParentDepartment.Organization.Caption == "Product Team");
+            Click(occurrence, "oFocusButton");
+            zoom.Value = 1.25;
+            breadcrumbs.Children.OfType<Button>().First().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Click(window, "oBack");
+            Require((Guid)department.SelectedValue == shared.Id && zoom.Value == 1.25 &&
+                ((TextBlock)breadcrumbs.Children.OfType<Button>().Last().Content).Text == "Product Team" &&
+                back.IsEnabled && forward.IsEnabled, "Back lost the shared team's occurrence or zoom.");
+            Click(window, "oForward");
+            Require((Guid)department.SelectedValue == window.Document.RootDepartmentId && !forward.IsEnabled,
+                "Forward did not return to the root.");
+            window.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window),
+                Environment.TickCount, Key.BrowserBack) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+            Require((Guid)department.SelectedValue == shared.Id, "The Back key did not follow chart history.");
+
+            // A new person focus branches from the team. Switching person layouts keeps the same stop.
+            layouts["PersonFocus"].IsChecked = true;
+            Require(!forward.IsEnabled && ((UserStruct)picker.SelectedItem).NameText == "Alice Manager",
+                "Person focus retained the abandoned forward path.");
+            layouts["RelationshipNetwork"].IsChecked = true;
+            picker.SelectedItem = picker.Items.Cast<UserStruct>().Single(user => user.NameText == "Casey Engineer");
+            Click(window, "oBack");
+            Require(layouts["RelationshipNetwork"].IsChecked == true &&
+                ((UserStruct)picker.SelectedItem).NameText == "Alice Manager",
+                "Back lost the previous network center.");
+            Click(window, "oBack");
+            Require(layouts["VerticalTree"].IsChecked == true && (Guid)department.SelectedValue == shared.Id,
+                "Back stopped on a layout change or lost the focused team.");
+            Click(window, "oForward");
+            Click(window, "oForward");
+            Require(((UserStruct)picker.SelectedItem).NameText == "Casey Engineer" && !forward.IsEnabled &&
+                !window.DocumentDirty && window.Document.SavedViews.Count == 0,
+                "Forward lost the selected person or edited the project.");
+
+            // A change of site can hide a previously focused person from their original filtered view.
+            var site = (ComboBox)window.FindName("oFilterSite");
+            site.SelectedIndex = 1;
+            department.SelectedValue = company.Id;
+            Complete(AuthoringChange(window, candidate =>
+            {
+                candidate.People.Single(person => person.DisplayName == "Casey Engineer").Site = "London";
+                return true;
+            }));
+            Click(window, "oBack");
+            Require(site.SelectedIndex == 0 && ((UserStruct)picker.SelectedItem).NameText == "Alice Manager",
+                "Back restored a different person in a stale filtered view.");
+            window.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.XButton2)
+                { RoutedEvent = Mouse.PreviewMouseDownEvent });
+            Require((Guid)department.SelectedValue == company.Id && site.SelectedIndex == 1,
+                "Mouse Forward lost the branch or filter selected in Build.");
+
+            // Skip the deleted branch while keeping valid destinations.
+            Complete(AuthoringChange(window, candidate => candidate.RemoveDepartment(shared.Id)));
+            Click(window, "oBack");
+            Require((Guid)department.SelectedValue == window.Document.RootDepartmentId && !back.IsEnabled &&
+                forward.IsEnabled, "Removing a shared department left stale history or discarded the root.");
+            Complete(window.NewDocumentAsync());
+            Require(!back.IsEnabled && !forward.IsEnabled, "Navigation crossed project boundaries.");
+        });
     }
 
     private static void OpenPersonMenu(OrgIndividual person)

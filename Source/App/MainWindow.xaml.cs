@@ -147,6 +147,11 @@ namespace StaffMap
                 pendingMove = null;
                 DismissContactDetails();
                 oPresence.CloseContactCard();
+                if (args.ChangedButton == MouseButton.XButton1 || args.ChangedButton == MouseButton.XButton2)
+                {
+                    NavigateFocus(args.ChangedButton == MouseButton.XButton2);
+                    args.Handled = true;
+                }
             };
             // A native contact card can take focus while the user interacts with it.
             Deactivated += (sender, args) => DismissContactDetails();
@@ -718,9 +723,12 @@ namespace StaffMap
         private void Layout_Selected(object sender, RoutedEventArgs e)
         {
             if (!IsInitialized || bHandlingLayoutToggle || bBusy) return;
+            string layout = (string)((FrameworkElement)sender).Tag;
+            var previous = IsPersonView(SelectedLayout) != IsPersonView(layout) ? CaptureView() : null;
             oAutoLayout.IsChecked = sender == oAutoLayout;
-            SelectLayout((string)((FrameworkElement)sender).Tag);
+            SelectLayout(layout);
             GenerateLayout();
+            RecordFocusChange(previous);
         }
 
         private static bool IsInteractive(DependencyObject element)

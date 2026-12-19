@@ -233,6 +233,10 @@ internal static partial class StaffMapChecks
             focus.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, focus));
             Require(((UserStruct)picker.SelectedItem).PositionId == alicePosition,
                 "The person focus icon did not select the manager.");
+            Click(window, "oBack");
+            Require(((UserStruct)picker.SelectedItem).PositionId == caseyPosition.Id,
+                "Back did not return from the manager card to the selected report.");
+            Click(window, "oForward");
 
             foreach (string style in new[] { "Treemap", "Sunburst", "Matrix", "RadialTree" })
             {
@@ -243,6 +247,8 @@ internal static partial class StaffMapChecks
                     ActiveLayout() == "PersonFocus",
                     style + " cannot reveal a person found by search.");
                 ((TextBox)window.FindName("oSearch")).Clear();
+                Click(window, "oBack");
+                Require(ActiveLayout() == style, "Back lost the layout that opened the search result.");
             }
 
             Select("Outline");
@@ -293,7 +299,10 @@ internal static partial class StaffMapChecks
                 ((KeyValuePair<string, string>)((ComboBox)window.FindName("oFilterSite")).SelectedItem)
                     .Key == "Seattle",
                 "A matrix cell does not open the corresponding people and site in the outline.");
-            window.ApplyView(window.Document.SavedViews.Single(view => view.Name == "Matrix"));
+            Click(window, "oBack");
+            Require(ActiveLayout() == "Matrix" && ((ComboBox)window.FindName("oFilterSite")).SelectedIndex == 0 &&
+                ((ComboBox)window.FindName("oFilterOccupancy")).SelectedIndex == 0,
+                "Back kept the site or occupancy filter from the matrix drill-down.");
 
             // A missing site can contain both filled positions and vacancies. Each drill-down must match its count.
             var occupancy = (ComboBox)window.FindName("oFilterOccupancy");

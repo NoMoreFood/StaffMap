@@ -27,6 +27,82 @@ namespace StaffMap
         private int visibleLevels = int.MaxValue;
         private bool configuringLevels;
         private readonly List<Level> focusPath = new List<Level>();
+        private readonly List<OrganizationView> backHistory = new List<OrganizationView>();
+        private readonly List<OrganizationView> forwardHistory = new List<OrganizationView>();
+
+        private bool IsCurrentFocus(OrganizationView view)
+        {
+            // A position remembered by a department layout is not the current focus.
+            bool person = IsPersonView(SelectedLayout);
+            return person == IsPersonView(view.Layout) &&
+                (!person || view.FocusedPositionId == focusedPositionId) &&
+                view.FocusPath.SequenceEqual(focusPath.Select(level => level.DocumentId));
+        }
+
+        private void RecordFocusChange(OrganizationView previous)
+        {
+            if (previous == null || IsCurrentFocus(previous)) return;
+
+            // Only a new destination replaces the forward path. Layout changes alone keep it intact.
+            const int maximumHistory = 50;
+            if (backHistory.Count == maximumHistory) backHistory.RemoveAt(0);
+            backHistory.Add(previous);
+            forwardHistory.Clear();
+            oBack.IsEnabled = true;
+            oForward.IsEnabled = false;
+        }
+
+        private bool CanRestoreFocus(OrganizationView view)
+        {
+            // Resolve the original occurrence against the current chart, including shared departments.
+            var level = focusPath[0];
+            if (view.FocusPath[0] != level.DocumentId) return false;
+            foreach (Guid id in view.FocusPath.Skip(1))
+            {
+                level = level.oSubs.FirstOrDefault(child => child.DocumentId == id);
+                if (level == null) return false;
+            }
+
+            // An edit can move a person outside the branch or the filters that selected them.
+            if (!IsPersonView(view.Layout) || !(view.FocusedPositionId is Guid position)) return true;
+            var user = Members(level).FirstOrDefault(item => item.PositionId == position);
+            return user != null && MatchesFilter(user, view.Occupancy, view.Company, view.Site, view.AttributeFilters);
+        }
+
+        private void RefreshFocusHistory(bool reset = false)
+        {
+            // Check just the next destination in each direction, skipping obsolete or repeated stops.
+            bool Available(List<OrganizationView> history)
+            {
+                if (reset) history.Clear();
+                while (history.Count > 0)
+                {
+                    var view = history.Last();
+                    if (!IsCurrentFocus(view) && CanRestoreFocus(view)) return true;
+                    history.RemoveAt(history.Count - 1);
+                }
+                return false;
+            }
+
+            oBack.IsEnabled = Available(backHistory);
+            oForward.IsEnabled = Available(forwardHistory);
+        }
+
+        private void Navigate_Click(object sender, RoutedEventArgs e) => NavigateFocus(sender == oForward);
+
+        private void NavigateFocus(bool forward)
+        {
+            var history = forward ? forwardHistory : backHistory;
+            if (bBusy || activeMove != null || history.Count == 0) return;
+
+            // Save the current viewport before returning, without creating a fresh navigation branch.
+            var current = CaptureView();
+            RestoreView(history.Last());
+            history.RemoveAt(history.Count - 1);
+            (forward ? backHistory : forwardHistory).Add(current);
+            RefreshFocusHistory();
+            oStatusText.Text = (oFocusPerson.SelectedItem as UserStruct)?.NameText ?? oActiveOrgLevel.Caption;
+        }
 
         private void FocusDepartment(object sender, RoutedEventArgs e)
         {
@@ -44,9 +120,10 @@ namespace StaffMap
         private void Breadcrumb_Click(object sender, RoutedEventArgs e)
         {
             if (bBusy) return;
+            var previous = CaptureView();
             int index = (int)((Button)sender).Tag;
             focusPath.RemoveRange(index + 1, focusPath.Count - index - 1);
-            ShowFocusedDepartment();
+            ShowFocusedDepartment(previous: previous);
         }
 
         private void RestoreFocusPath(Level root, IEnumerable<Guid> path)
@@ -64,8 +141,9 @@ namespace StaffMap
             }
         }
 
-        private void ShowFocusedDepartment(IEnumerable<Level> path = null)
+        private void ShowFocusedDepartment(IEnumerable<Level> path = null, OrganizationView previous = null)
         {
+            previous = previous ?? CaptureView();
             if (path != null) focusPath.AddRange(path);
             oActiveOrgLevel = focusPath.Last();
             if (Document != null && (!(oBuildDepartment.SelectedItem is KeyValuePair<Guid, string> selection) ||
@@ -74,6 +152,7 @@ namespace StaffMap
             ConfigureLevels();
             UpdateSearch();
             GenerateLayout();
+            RecordFocusChange(previous);
             oStatusText.Text = oActiveOrgLevel.Caption;
         }
 
@@ -482,6 +561,8 @@ namespace StaffMap
             searchIndex = searchIndex < 0 ? (direction > 0 ? 0 : searchMatches.Count - 1) :
                 (searchIndex + direction + searchMatches.Count) % searchMatches.Count;
             var selected = searchMatches[searchIndex];
+            var previous = IsPersonView(SelectedLayout) || selected.User != null && IsDepartmentSummary(SelectedLayout)
+                ? CaptureView() : null;
             bool changed = false;
             if (ShowingOverview && selected.User != null && !selected.Level.oManagers.Contains(selected.User))
             {
@@ -516,6 +597,7 @@ namespace StaffMap
                 GenerateLayout();
                 HighlightSearch(true);
             }
+            RecordFocusChange(previous);
             oSearchStatus.Text = (searchIndex + 1) + " Of " + searchMatches.Count;
         }
 
@@ -530,6 +612,7 @@ namespace StaffMap
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             if (bBusy || activeMove != null) return;
+            Key key = e.Key == Key.System ? e.SystemKey : e.Key;
             if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.N)
                 NewProject_Click(oNewProjectMenu, e);
             else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.O)
@@ -538,6 +621,9 @@ namespace StaffMap
                 Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)) && e.Key == Key.S)
                 SaveProject_Click((Keyboard.Modifiers & ModifierKeys.Shift) != 0 ? oSaveProjectAsMenu : oSaveProjectMenu, e);
             else if (oActiveOrgLevel == null) return;
+            else if (key == Key.BrowserBack || key == Key.BrowserForward ||
+                Keyboard.Modifiers == ModifierKeys.Alt && (key == Key.Left || key == Key.Right))
+                NavigateFocus(key == Key.BrowserForward || key == Key.Right);
             else if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
             {
                 oSearch.Focus();

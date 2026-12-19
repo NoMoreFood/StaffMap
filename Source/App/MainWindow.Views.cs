@@ -29,16 +29,17 @@ namespace StaffMap
             new Dictionary<string, ComboBox>(StringComparer.OrdinalIgnoreCase);
         private CustomRibbons ribbonRules;
 
-        private bool MatchesFilter(UserStruct user)
+        private bool MatchesFilter(UserStruct user) =>
+            MatchesFilter(user, filterOccupancy, filterCompany, filterSite, customFilters);
+
+        private static bool MatchesFilter(UserStruct user, int occupancy, string company, string site,
+            Dictionary<string, string> attributes)
         {
-            if (filterOccupancy != AllPositions && user.IsVacant != (filterOccupancy == VacantPositions))
-                return false;
-            if (filterCompany != null && !string.Equals(user.Company ?? "", filterCompany,
-                StringComparison.OrdinalIgnoreCase)) return false;
-            if (filterSite != null && !string.Equals(user.Site ?? "", filterSite,
-                StringComparison.OrdinalIgnoreCase)) return false;
-            if (customFilters.Count == 0) return true;
-            foreach (var pair in customFilters)
+            if (occupancy != AllPositions && user.IsVacant != (occupancy == VacantPositions)) return false;
+            if (company != null && !string.Equals(user.Company ?? "", company, StringComparison.OrdinalIgnoreCase) ||
+                site != null && !string.Equals(user.Site ?? "", site, StringComparison.OrdinalIgnoreCase)) return false;
+            if (attributes == null || attributes.Count == 0) return true;
+            foreach (var pair in attributes)
             {
                 var values = user.FieldValues(pair.Key);
                 if (pair.Value.Length == 0 ? values.Length != 0 :
@@ -211,6 +212,7 @@ namespace StaffMap
         private void Filter_Changed(object sender, SelectionChangedEventArgs e)
         {
             if (configuringViews || oActiveOrgLevel == null || bBusy) return;
+            var previous = IsPersonView(SelectedLayout) ? CaptureView() : null;
             filterCompany = SelectedFilter(oFilterCompany);
             filterSite = SelectedFilter(oFilterSite);
             filterOccupancy = Math.Max(AllPositions, oFilterOccupancy.SelectedIndex);
@@ -222,6 +224,7 @@ namespace StaffMap
             }
             UpdateSearch();
             GenerateLayout();
+            RecordFocusChange(previous);
             int count = Members(oActiveOrgLevel).Count(MatchesFilter);
             oStatusText.Text = count.ToString("N0") + " matching positions. Containers remain visible for context.";
         }
@@ -229,10 +232,12 @@ namespace StaffMap
         private void ClearFilters_Click(object sender, RoutedEventArgs e)
         {
             if (oActiveOrgLevel == null || bBusy) return;
+            var previous = IsPersonView(SelectedLayout) ? CaptureView() : null;
             ResetFilters();
             ConfigureFilters(focusPath[0], reset: false);
             UpdateSearch();
             GenerateLayout();
+            RecordFocusChange(previous);
             oStatusText.Text = "Filters cleared.";
         }
 
@@ -252,18 +257,13 @@ namespace StaffMap
             if (view != null) oViewName.Text = view.Name;
         }
 
-        internal Task<bool> SaveViewAsync(string name)
+        private OrganizationView CaptureView(string name = "")
         {
-            name = (name ?? "").Trim();
-            if (bBusy || Document == null || name.Length == 0 || name.Length > OrganizationView.MaximumNameLength)
-            {
-                oStatusText.Text = $"Enter a view name of 1–{OrganizationView.MaximumNameLength} characters.";
-                return Task.FromResult(false);
-            }
+            if (Document == null) return null;
             oCanvas.UpdateLayout();
             Rect bounds = VisualTreeHelper.GetDescendantBounds(oCanvas);
             double zoom = oSlider.Value;
-            var view = new OrganizationView
+            return new OrganizationView
             {
                 Name = name, Layout = SelectedLayout.ToString(),
                 FocusedPositionId = focusedPositionId,
@@ -277,6 +277,17 @@ namespace StaffMap
                 HorizontalOffset = Math.Round(oScrollViewer.HorizontalOffset / zoom - bounds.Left, 6),
                 VerticalOffset = Math.Round(oScrollViewer.VerticalOffset / zoom - bounds.Top, 6)
             };
+        }
+
+        internal Task<bool> SaveViewAsync(string name)
+        {
+            name = (name ?? "").Trim();
+            if (bBusy || Document == null || name.Length == 0 || name.Length > OrganizationView.MaximumNameLength)
+            {
+                oStatusText.Text = $"Enter a view name of 1–{OrganizationView.MaximumNameLength} characters.";
+                return Task.FromResult(false);
+            }
+            var view = CaptureView(name);
             return EditDocumentAsync(candidate =>
             {
                 int index = candidate.SavedViews.FindIndex(item =>
@@ -309,6 +320,14 @@ namespace StaffMap
         internal void ApplyView(OrganizationView view)
         {
             if (bBusy || Document == null || oActiveOrgLevel == null) return;
+            var previous = CaptureView();
+            RestoreView(view);
+            RecordFocusChange(previous);
+            oStatusText.Text = "View applied: " + view.Name;
+        }
+
+        private void RestoreView(OrganizationView view)
+        {
             configuringViews = bHandlingLayoutToggle = true;
             try
             {
@@ -338,7 +357,6 @@ namespace StaffMap
                 oScrollViewer.UpdateLayout();
                 RestoreViewport(view.HorizontalOffset, view.VerticalOffset, view.Zoom);
                 oBuildDepartment.SelectedValue = oActiveOrgLevel.DocumentId;
-                oStatusText.Text = "View applied: " + view.Name;
             }
             finally { configuringViews = bHandlingLayoutToggle = false; }
         }

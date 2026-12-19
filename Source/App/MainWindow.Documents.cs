@@ -220,6 +220,7 @@ namespace StaffMap
                     oCanvas.UpdateLayout();
                     RestoreViewport(horizontal, vertical, zoom);
                 }
+                RefreshFocusHistory(reset: !refresh);
             }
             catch
             {
