@@ -142,9 +142,10 @@ internal static partial class StaffMapChecks
                 window.Document.Positions.Single(item => item.Id == casey).ManagerPositionId == blake,
                 "A person move loses shared placements, ownership, or the new manager.");
             var canvas = (Canvas)window.FindName("oCanvas");
-            Require(Descendants<OrgIndividual>(canvas).Where(person => person.UserStructSource.PositionId == casey)
-                .All(person => person.UserStructSource.ReportingManager == "Blake Manager"),
-                "The chart loses the changed reporting relationship.");
+            var placements = Descendants<OrgIndividual>(canvas).Select(person => person.UserStructSource)
+                .Where(user => user.PositionId == casey).ToArray();
+            Require(placements.Length == 1 && placements[0].ReportingManager == "Blake Manager",
+                "The chart loses the new reporting relationship or shows a permission-only placement.");
             var recovery = (OrganizationFile)WindowField("recoveryFile").GetValue(window);
             Require(OrganizationFile.Deserialize(File.ReadAllBytes(recovery.Path)).Positions
                 .Single(item => item.Id == casey).ManagerPositionId == blake,

@@ -193,6 +193,55 @@ internal static partial class StaffMapChecks
             "A groups-only review offers changes to an unassigned person's details.");
     }
 
+    private static void CheckDirectoryReportingGroups()
+    {
+        var source = MergerFixture();
+        var first = source.Departments.Single(item => item.Name == "Company A");
+        var second = source.Departments.Single(item => item.Name == "Company B");
+        var local = new OrganizationDepartment { Name = "Local Plan" };
+        source.Departments.Add(local);
+        first.Children.Add(local.Id);
+        second.DirectoryId = Guid.NewGuid();
+        second.SourcePath = "";
+        var casey = source.Positions.Single(item => item.Title == "Engineer");
+        var blake = source.Positions.Single(item => second.Managers.Contains(item.Id));
+        blake.ManagerPositionId = first.Managers.Single();
+        casey.SecondaryManagerPositionIds.Add(blake.Id);
+        second.Members.Add(casey.Id);
+        local.Members.Add(casey.Id);
+
+        // Neither a dotted-line manager nor a primary manager in a parent group qualifies a placement.
+        byte[] before = OrganizationFile.Serialize(source);
+        var chart = source.ToChart();
+        var levels = OrgLevelConstruction.Levels(chart).ToDictionary(level => level.DocumentId);
+        Require(levels[first.Id].oReports.Single().PositionId == casey.Id &&
+            levels[local.Id].oReports.Single().PositionId == casey.Id &&
+            OrgLevelConstruction.UniqueMembers(levels[second.Id]).Single().PositionId == blake.Id &&
+            !levels.Values.Any(level => level.Description == "Shared Services") &&
+            before.SequenceEqual(OrganizationFile.Serialize(source)),
+            "The chart counts permission-only memberships, hides a manager or local placement, or edits saved data.");
+
+        // A primary manager can be an ordinary member who reports outside the group.
+        second.Managers.Clear();
+        second.Members.Add(blake.Id);
+        casey.SetPrimaryManager(blake.Id);
+        levels = OrgLevelConstruction.Levels(source.ToChart(chart)).ToDictionary(level => level.DocumentId);
+        Require(levels[first.Id].oReports.Count == 0 && levels[second.Id].oReports.Count == 2 &&
+            levels[second.Id].oReports.Single(user => user.PositionId == casey.Id).Manager.PositionId == blake.Id,
+            "Changing the primary manager leaves a stale placement or hides a supervisor without a manager role.");
+
+        // Missing and unresolved directory managers leave every membership visible.
+        casey.SetPrimaryManager(null);
+        int memberships = source.Departments.Count(item => item.Members.Contains(casey.Id));
+        foreach (string path in new[] { "", "CN=Outside" })
+        {
+            casey.SourceManagerPath = path;
+            Require(OrgLevelConstruction.Levels(source.ToChart()).Count(level =>
+                level.oReports.Any(user => user.PositionId == casey.Id)) == memberships,
+                "A missing or unresolved manager hides a directory member.");
+        }
+    }
+
     private static void CheckSharedPlacementRemovals()
     {
         var source = RefreshFixture(false);
@@ -265,6 +314,7 @@ internal static partial class StaffMapChecks
         CheckMixedDirectoryIdentities();
         CheckPathOnlyImport();
         CheckUnassignedDirectoryUser();
+        CheckDirectoryReportingGroups();
         CheckSharedPlacementRemovals();
         CheckNestedGroupMove();
         var queried = new OrgLevelConstruction.OrgLevel { Description = "Queried Groups", IsVirtualRoot = true };

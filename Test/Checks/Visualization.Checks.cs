@@ -32,7 +32,11 @@ internal static partial class StaffMapChecks
         caseyPosition.Title = "Principal Software Engineer for International Developer Infrastructure";
         casey.DisplayName = "Casey Alexandra Montgomery — International Engineering";
         blake.DisplayName = "Blake Taylor — Regional Operations and Shared Services";
+
+        // Each shared placement includes its primary manager in the same directory group.
         var team = document.Departments.Single(department => department.Name == "Product Team");
+        team.Managers.Add(alicePosition);
+        document.Departments.Single(department => department.Name == "Shared Services").Managers.Add(alicePosition);
         const string campus = "Seattle Waterfront Research and Development Campus";
         foreach (string name in new[] { "Dana Chen", "Erin Taylor", "Finn Patel" })
         {
@@ -197,7 +201,7 @@ internal static partial class StaffMapChecks
                 window.ApplyView(window.Document.SavedViews.Single(view => view.Name == style));
                 window.SaveChartXps(System.IO.Path.Combine(directory, style + ".xps"));
 
-                // Shared Services has no area of its own because its only member was counted in Company A.
+                // Shared Services has no area of its own because its members were counted in Company A.
                 ((TextBox)window.FindName("oSearch")).Text = "Shared Services";
                 Click(window, "oSearchNext");
                 Require(Descendants<Button>(canvas).Any(button => button.IsVisible &&

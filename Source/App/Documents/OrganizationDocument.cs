@@ -798,7 +798,14 @@ namespace StaffMap
                 ribbons?.Project(user);
                 return users[id] = user;
             }
-            foreach (var position in Positions) Project(position.Id);
+
+            // A person can supervise others without a manager title or a designated container role.
+            var supervisors = new HashSet<Guid>();
+            foreach (var position in Positions)
+            {
+                Project(position.Id);
+                if (position.ManagerPositionId is Guid manager) supervisors.Add(manager);
+            }
 
             // Project departments afresh so pruning and shared placements follow the edited memberships.
             var levels = Departments.ToDictionary(department => department.Id, department =>
@@ -816,11 +823,20 @@ namespace StaffMap
             foreach (var department in Departments)
             {
                 var level = levels[department.Id];
-                if (department.DirectoryId == Guid.Empty && string.IsNullOrWhiteSpace(department.SourcePath))
-                    localContainers.Add(level);
+                bool local = department.DirectoryId == Guid.Empty && string.IsNullOrWhiteSpace(department.SourcePath);
+                if (local) localContainers.Add(level);
                 foreach (Guid id in department.Children) level.oSubs.Add(levels[id]);
                 foreach (Guid id in department.Managers) level.oManagers.Add(users[id]);
-                foreach (Guid id in department.Members) level.oReports.Add(users[id]);
+
+                // Ignore permission-only AD placements on the chart while retaining them for directory reviews.
+                var members = local || department.Members.Count == 0 ? null : new HashSet<Guid>(department.PositionIds);
+                foreach (Guid id in department.Members)
+                {
+                    var user = users[id];
+                    if (members != null && !user.IsVacant && user.Manager?.IsVacant == false &&
+                        !supervisors.Contains(id) && !members.Contains(user.Manager.PositionId)) continue;
+                    level.oReports.Add(user);
+                }
                 level.Legend = legend;
                 level.DisplayLegend = displayLegend;
                 level.TextRules = textRules;
