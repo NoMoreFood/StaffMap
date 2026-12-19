@@ -162,27 +162,36 @@ namespace StaffMap
             oBreadcrumbs.Children.Clear();
             oBreadcrumbs.Visibility = focusPath.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
             if (focusPath.Count == 1) return;
+
+            // Allow the path to wrap between containers without crowding the chart off screen.
             for (int index = 0; index < focusPath.Count; index++)
             {
                 if (index > 0) oBreadcrumbs.Children.Add(new TextBlock
                 {
-                    Text = "›", Margin = new Thickness(6, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center
+                    Text = "›", Margin = new Thickness(5, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center
                 });
                 var label = new TextBlock
                 {
-                    Text = focusPath[index].Caption, TextWrapping = TextWrapping.Wrap, MaxWidth = 350
+                    Text = focusPath[index].Caption, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 300,
+                    VerticalAlignment = VerticalAlignment.Center
                 };
                 if (index == focusPath.Count - 1)
                 {
-                    label.Margin = new Thickness(4, 2, 4, 2);
+                    label.ToolTip = label.Text;
                     label.FontWeight = FontWeights.SemiBold;
-                    oBreadcrumbs.Children.Add(label);
+                    label.SetResourceReference(ForegroundProperty, "ChartSelectedTextBrush");
+                    var current = new Border { Child = label, CornerRadius = new CornerRadius(3), MinHeight = 26,
+                        Margin = new Thickness(0, 2, 0, 2), Padding = new Thickness(8, 3, 8, 3) };
+                    current.SetResourceReference(Border.BackgroundProperty, "ChartSelectedBrush");
+                    oBreadcrumbs.Children.Add(current);
                     continue;
                 }
-                var button = new Button { Content = label, Tag = index, ToolTip = "Return To This Container" };
+                var button = new Button { Content = label, Tag = index,
+                    ToolTip = "Return To This Container" + Environment.NewLine + label.Text };
                 button.Click += Breadcrumb_Click;
                 oBreadcrumbs.Children.Add(button);
             }
+            oBreadcrumbScroll.ScrollToBottom();
         }
 
         private void ShowMetrics_Changed(object sender, RoutedEventArgs e)

@@ -61,6 +61,22 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
+        <Style x:Key="BarButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Padding" Value="7,2"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Style.Triggers>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource ChartAccentBrush}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="NavigationButton" TargetType="Button" BasedOn="{StaticResource BarButton}">
+            <Setter Property="Width" Value="30"/>
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="Padding" Value="0"/>
+        </Style>
         <DataTemplate x:Key="ToolbarButtonContent">
             <StackPanel Orientation="Horizontal">
                 <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -483,9 +499,9 @@
                 </RibbonGroup>
             </RibbonTab>
         </Ribbon>
-        <Border Grid.Row="1" Background="{DynamicResource ChartSurfaceBrush}"
+        <Border x:Name="oToolbar" Grid.Row="1" Background="{DynamicResource ChartSurfaceBrush}"
                 BorderBrush="{DynamicResource ChartBorderBrush}"
-                BorderThickness="0,0,0,1" Padding="16,8">
+                BorderThickness="0,0,0,1" Padding="12,5">
             <Border.Style>
                 <Style TargetType="Border">
                     <Style.Triggers>
@@ -496,96 +512,112 @@
                 </Style>
             </Border.Style>
             <StackPanel>
+                <StackPanel.Resources>
+                    <Style TargetType="Button" BasedOn="{StaticResource BarButton}"/>
+                </StackPanel.Resources>
                 <WrapPanel x:Name="oChartTools" IsEnabled="False">
                     <WrapPanel.Resources>
-                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                            <Setter Property="MinHeight" Value="30"/>
-                            <Setter Property="Padding" Value="10,4"/>
-                        </Style>
                         <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
                             <Setter Property="MinHeight" Value="30"/>
                         </Style>
                     </WrapPanel.Resources>
-                    <StackPanel Orientation="Horizontal" Margin="0,2,16,2">
-                        <Button x:Name="oBack" Width="30" Padding="0" Margin="0,0,2,0"
+                    <StackPanel Orientation="Horizontal" Margin="0,3,16,3">
+                        <Button x:Name="oBack" Style="{StaticResource NavigationButton}" Margin="0,0,2,0"
                                 IsEnabled="False" Click="Navigate_Click" ToolTip="Back (Alt+Left)"
                                 AutomationProperties.Name="Back">
                             <TextBlock Text="&#xE72B;" FontFamily="Segoe MDL2 Assets" FontSize="14"/>
                         </Button>
-                        <Button x:Name="oForward" Width="30" Padding="0"
+                        <Button x:Name="oForward" Style="{StaticResource NavigationButton}"
                                 IsEnabled="False" Click="Navigate_Click" ToolTip="Forward (Alt+Right)"
                                 AutomationProperties.Name="Forward">
                             <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="14"/>
                         </Button>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,2,20,2">
+                        <Border Width="1" Height="18" Margin="10,0" Background="{DynamicResource ChartBorderBrush}"/>
                         <Label Content="F_ind" Target="{Binding ElementName=oSearch}" Padding="0,0,8,0"
                                VerticalAlignment="Center"/>
-                        <Border Width="212" MinHeight="30" CornerRadius="3" BorderThickness="1"
+                        <Border x:Name="oSearchBox" Width="278" MinHeight="30" CornerRadius="3" BorderThickness="1"
                                 Background="{DynamicResource ChartSurfaceBrush}">
                             <Border.Style>
                                 <Style TargetType="Border">
                                     <Setter Property="BorderBrush" Value="{DynamicResource ChartBorderBrush}"/>
                                     <Style.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter Property="BorderBrush"
+                                                    Value="{DynamicResource ChartSecondaryTextBrush}"/>
+                                        </Trigger>
                                         <Trigger Property="IsKeyboardFocusWithin" Value="True">
                                             <Setter Property="BorderBrush" Value="{DynamicResource ChartAccentBrush}"/>
                                         </Trigger>
                                     </Style.Triggers>
                                 </Style>
                             </Border.Style>
-                            <DockPanel>
-                                <Button x:Name="oClearSearch" DockPanel.Dock="Right" Width="26" Margin="1"
-                                        MinHeight="0" Padding="0" Background="Transparent" BorderThickness="0"
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto" MaxWidth="144"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="oSearch" MaxLength="256" Padding="6,2" BorderThickness="0"
+                                         Background="Transparent" VerticalContentAlignment="Center"
+                                         SelectionBrush="{DynamicResource ChartAccentBrush}" SelectionOpacity="0.28"
+                                         TextChanged="Search_TextChanged" AutomationProperties.Name="Search Chart"
+                                         ToolTip="Find People, Containers, Or Job Titles (Ctrl+F)"/>
+                                <TextBlock x:Name="oSearchStatus" Grid.Column="1" Visibility="Collapsed"
+                                           Margin="4,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                                           Foreground="{DynamicResource ChartSecondaryTextBrush}"/>
+                                <Button x:Name="oClearSearch" Grid.Column="2" Width="26" Margin="1" Padding="0"
                                         Visibility="Collapsed" Click="ClearSearch_Click" ToolTip="Clear Search"
                                         AutomationProperties.Name="Clear Search">
                                     <TextBlock Text="&#xE894;" FontFamily="Segoe MDL2 Assets" FontSize="12"/>
                                 </Button>
-                                <TextBox x:Name="oSearch" MaxLength="256" Padding="6,3" BorderThickness="0"
-                                         VerticalContentAlignment="Center" TextChanged="Search_TextChanged"
-                                         ToolTip="Find People, Containers, Or Job Titles (Ctrl+F)"
-                                         AutomationProperties.Name="Search Chart"/>
-                            </DockPanel>
+                            </Grid>
                         </Border>
-                        <Button x:Name="oSearchPrevious" Width="30" Padding="0" Margin="6,0,2,0"
+                        <Button x:Name="oSearchPrevious" Style="{StaticResource NavigationButton}" Margin="4,0,2,0"
                                 IsEnabled="False" Click="SearchPrevious_Click" ToolTip="Previous Match (Shift+F3)"
                                 AutomationProperties.Name="Previous Match">
                             <TextBlock Text="&#xE76B;" FontFamily="Segoe MDL2 Assets" FontSize="14"/>
                         </Button>
-                        <Button x:Name="oSearchNext" Width="30" Padding="0"
+                        <Button x:Name="oSearchNext" Style="{StaticResource NavigationButton}"
                                 IsEnabled="False" Click="SearchNext_Click" ToolTip="Next Match (F3)"
                                 AutomationProperties.Name="Next Match">
                             <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="14"/>
                         </Button>
-                        <TextBlock x:Name="oSearchStatus" Visibility="Collapsed" Margin="8,0,0,0"
-                                   Foreground="{DynamicResource ChartSecondaryTextBrush}"
-                                   VerticalAlignment="Center"/>
                     </StackPanel>
-                    <StackPanel x:Name="oHierarchyTools" Orientation="Horizontal" Margin="0,2,0,2">
+                    <StackPanel x:Name="oHierarchyTools" Orientation="Horizontal" Margin="0,3">
                         <Button x:Name="oExpandAll" Tag="&#xE74B;"
                                 ContentTemplate="{StaticResource ToolbarButtonContent}" Content="Expand All"
                                 Click="ExpandAll_Click"/>
                         <Button x:Name="oCollapseAll" Tag="&#xE74A;"
                                 ContentTemplate="{StaticResource ToolbarButtonContent}" Content="Collapse All"
                                 Click="CollapseAll_Click"
-                                Margin="6,0"/>
-                        <ComboBox x:Name="oVisibleLevels" MinWidth="112" IsEditable="False"
+                                Margin="2,0,8,0"/>
+                        <ComboBox x:Name="oVisibleLevels" MinWidth="104" IsEditable="False"
                                   SelectionChanged="VisibleLevels_SelectionChanged" ToolTip="Visible Levels"
                                   AutomationProperties.Name="Visible Levels"/>
                     </StackPanel>
-                    <ScrollViewer x:Name="oPersonTools" Visibility="Collapsed" Margin="0,2,0,2" Focusable="False"
-                                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                        <StackPanel Orientation="Horizontal">
-                            <Label Content="_Person" Target="{Binding ElementName=oFocusPerson}"
-                                   VerticalAlignment="Center"/>
-                            <ComboBox x:Name="oFocusPerson" MinWidth="250" IsEditable="False" MaxDropDownHeight="300"
-                                      TextSearch.TextPath="NameText" SelectionChanged="FocusPerson_Changed"
-                                      ItemTemplate="{StaticResource PositionNameTemplate}"
-                                      AutomationProperties.Name="Person In Focus"/>
-                        </StackPanel>
-                    </ScrollViewer>
+                    <StackPanel x:Name="oPersonTools" Visibility="Collapsed" Orientation="Horizontal" Margin="0,3">
+                        <Label Content="_Person" Target="{Binding ElementName=oFocusPerson}" Padding="0,0,8,0"
+                               VerticalAlignment="Center"/>
+                        <ComboBox x:Name="oFocusPerson" Width="270" IsEditable="False" MaxDropDownHeight="300"
+                                  TextSearch.TextPath="NameText" SelectionChanged="FocusPerson_Changed"
+                                  ToolTip="{Binding SelectedItem.NameText, RelativeSource={RelativeSource Self}}"
+                                  ItemTemplate="{StaticResource PositionNameTemplate}"
+                                  AutomationProperties.Name="Person In Focus"/>
+                    </StackPanel>
                 </WrapPanel>
-                <WrapPanel x:Name="oBreadcrumbs" Visibility="Collapsed" Margin="0,8,0,0"
-                           AutomationProperties.Name="Container Navigation"/>
+                <ScrollViewer x:Name="oBreadcrumbScroll" MaxHeight="76" Focusable="False"
+                              HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <WrapPanel x:Name="oBreadcrumbs" Visibility="Collapsed" Margin="0,2,0,0"
+                               AutomationProperties.Name="Container Navigation">
+                        <WrapPanel.Resources>
+                            <Style TargetType="Button" BasedOn="{StaticResource BarButton}">
+                                <Setter Property="Margin" Value="0,2"/>
+                                <Setter Property="MinHeight" Value="26"/>
+                            </Style>
+                        </WrapPanel.Resources>
+                    </WrapPanel>
+                </ScrollViewer>
             </StackPanel>
         </Border>
         <Grid x:Name="oChartArea" Grid.Row="2" Background="{DynamicResource ChartCanvasBrush}">

@@ -234,6 +234,7 @@ internal static partial class StaffMapChecks
         CheckAppearance(window, output);
         window.Close();
         CheckRibbonAppearance(output);
+        CheckChartBars(output);
     }
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]

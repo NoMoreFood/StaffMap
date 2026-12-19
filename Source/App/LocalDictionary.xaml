@@ -42,7 +42,8 @@
         </ResourceDictionary>
     </ResourceDictionary.MergedDictionaries>
     <DataTemplate x:Key="PositionNameTemplate">
-        <TextBlock Text="{Binding NameText}" FontStyle="{Binding PositionFontStyle}"/>
+        <TextBlock Text="{Binding NameText}" FontStyle="{Binding PositionFontStyle}"
+                   TextTrimming="CharacterEllipsis"/>
     </DataTemplate>
     <FontFamily x:Key="AppFontFamily">Segoe UI</FontFamily>
     <Style x:Key="DialogWindow" TargetType="Window">

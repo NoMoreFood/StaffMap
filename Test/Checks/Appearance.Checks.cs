@@ -39,6 +39,39 @@ internal static partial class StaffMapChecks
         finally { action.ClearValue(hover); }
     }
 
+    private static void CheckChartBars(string output)
+    {
+        WithWindow(window =>
+        {
+            window.Show();
+            Complete(ImportFixture(window, MergerFixture()));
+            var toolbar = (FrameworkElement)window.FindName("oToolbar");
+            var search = (TextBox)window.FindName("oSearch");
+            var next = (Button)window.FindName("oSearchNext");
+            var levels = (ComboBox)window.FindName("oVisibleLevels");
+            Rect Bounds(FrameworkElement item) => new Rect(item.TranslatePoint(new Point(), window), item.RenderSize);
+
+            foreach (string mode in new[] { "Light", "Dark" })
+            {
+                // Showing results must leave both navigation and the next group in place.
+                ((ComboBox)window.FindName("oThemeSelection")).SelectedValue = mode;
+                window.Width = mode == "Light" ? 1180 : window.MinWidth;
+                window.FontSize = mode == "Light" ? 13 : 18;
+                DrainPresenceEvents();
+                var arrows = Bounds(next);
+                var picker = Bounds(levels);
+                search.Text = "Manager";
+                window.UpdateLayout();
+                Require(next.IsEnabled && arrows == Bounds(next) && picker == Bounds(levels),
+                    "The match count moves the chart tools.");
+                CheckHover(next, "ChartHoverBrush");
+                CheckHover((Button)window.FindName("oClearSearch"), "ChartHoverBrush");
+                Render(toolbar, Path.Combine(output, mode + "-Toolbar.png"), 144);
+                search.Clear();
+            }
+        });
+    }
+
     private static void CheckAppearance(MainWindow window, string output)
     {
         var rules = NameRules(@"<displayNameRules>
