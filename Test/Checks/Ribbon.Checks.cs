@@ -3,7 +3,6 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Threading;
 using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
@@ -38,7 +37,10 @@ internal static partial class StaffMapChecks
                     var button = layouts[name];
                     var center = button.TranslatePoint(new Point(button.ActualWidth / 2, button.ActualHeight / 2),
                         ribbon);
-                    var hit = ribbon.InputHitTest(center) as Visual;
+
+                    // Measuring text can materialize a Run inside the hit TextBlock.
+                    var target = ribbon.InputHitTest(center);
+                    var hit = target is Run run ? run.Parent as Visual : target as Visual;
                     Require(button.IsVisible && button.IsEnabled && hit != null &&
                         (hit == button || button.IsAncestorOf(hit)) &&
                         Descendants<Image>(button).Any(image => image.IsVisible && image.Source != null) &&
@@ -49,7 +51,7 @@ internal static partial class StaffMapChecks
                 }
             }
 
-            // Theme changes must repaint the native glyph and retain its real toggle behavior.
+            // Theme changes must repaint the glyphs and retain the controls' real toggle behavior.
             foreach (string mode in new[] { "Light", "Dark", "Light" })
             {
                 home.IsSelected = true;
@@ -59,6 +61,8 @@ internal static partial class StaffMapChecks
                 window.UpdateLayout();
                 CheckRibbonCaptions(home);
                 CheckLayoutButtons(true);
+                Require(((RibbonCheckBox)window.FindName("oShowMetrics")).IsVisible,
+                    "Workforce requires opening a popup at the default width.");
 
                 // A selected layout should have one themed outline and room on both sides of its caption.
                 var borders = Descendants<Border>(overview).ToList();
@@ -74,6 +78,13 @@ internal static partial class StaffMapChecks
                     "The selected layout has a second highlight or stale theme colors.");
                 Require(Math.Min(left, right) >= 4 && Math.Abs(left - right) <= 3,
                     "The selected layout caption is off-center or too close to the border.");
+                CheckHover(overview, "ChartSelectedHoverBrush");
+                CheckHover(Descendants<RibbonTabHeader>(ribbon).Single(tab => tab.IsRibbonTabSelected),
+                    "ChartHoverBrush");
+                CheckHover(layouts["HorizontalCondensed"], "ChartHoverBrush");
+                CheckHover((RibbonButton)window.FindName("oRefresh"), "ChartHoverBrush");
+                CheckHover((RibbonToggleButton)refresh.Template.FindName("PART_ToggleButton", refresh),
+                    "ChartHoverBrush");
 
                 foreach (RibbonTab tab in ribbon.Items)
                     foreach (RibbonGroup group in tab.Items)
@@ -91,14 +102,6 @@ internal static partial class StaffMapChecks
                                 ((GeometryDrawing)image.Drawing).Brush == window.FindResource("ChartTextBrush"),
                                 "A ribbon action has no font glyph or retains a stale theme color.");
                         }
-                var surface = (Border)check.Template.FindName("PART_CheckBorder", check);
-                var overlay = (FrameworkElement)check.Template.FindName("InnerBorder", check);
-                var mark = (Shape)check.Template.FindName("CheckMark", check);
-                Require(surface.Background == window.FindResource("ChartSurfaceBrush") &&
-                    overlay.Visibility == Visibility.Collapsed && mark.Stroke == null &&
-                    check.Foreground == window.FindResource("ChartTextBrush"),
-                    "A ribbon checkbox retains a pale surface, glass overlay, or stale theme color.");
-
                 // Check the directory refresh popup after each theme switch.
                 refresh.IsDropDownOpen = true;
                 try
@@ -108,17 +111,44 @@ internal static partial class StaffMapChecks
                     var background = (Border)refresh.Template.FindName("SubMenuInnerBorder", refresh);
                     var fill = (Shape)refresh.Template.FindName("OverlayRect", refresh);
                     var item = (RibbonMenuItem)refresh.Items[0];
-                    var sidebar = (Panel)item.Template.FindName("SideBarOverlay", item);
+                    var caption = (ContentPresenter)item.Template.FindName("ItemLabel", item);
                     var brush = window.FindResource("ChartSurfaceBrush");
                     Require(item.IsVisible && background.Background == brush && fill.Fill == brush &&
-                        sidebar.Background == brush && item.Foreground == window.FindResource("ChartTextBrush"),
-                        "Refresh From AD retains a fixed background or stale text color.");
+                        item.Foreground == window.FindResource("ChartTextBrush") &&
+                        caption.TranslatePoint(new Point(), item).X >= 6 &&
+                        caption.ActualWidth + 12 <= item.ActualWidth,
+                        "Refresh From AD loses its theme or menu padding.");
                     Render((FrameworkElement)popup.Child, System.IO.Path.Combine(output, mode + "-Refresh.png"), 144);
                 }
                 finally { refresh.IsDropDownOpen = false; }
 
+                window.Width = 1800;
+                window.UpdateLayout();
+
+                // A highlighted option must leave the current selection identifiable.
+                theme.IsDropDownOpen = true;
+                var option = (ComboBoxItem)theme.Items[0];
+                var highlight = (DependencyPropertyKey)typeof(ComboBoxItem).GetField("IsHighlightedPropertyKey",
+                    BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+                try
+                {
+                    DrainPresenceEvents();
+                    option.SetValue(highlight, true);
+                    var selected = (ComboBoxItem)theme.SelectedItem;
+                    Require(option.IsVisible && option.Background == window.FindResource("ChartHoverBrush") &&
+                        selected.Background == window.FindResource("ChartSelectedBrush") &&
+                        selected.BorderBrush == window.FindResource("ChartAccentBrush"),
+                        "Hovering a ribbon option obscures the selected option.");
+                }
+                finally
+                {
+                    option.ClearValue(highlight);
+                    theme.IsDropDownOpen = false;
+                }
+
+                CheckHover(check, "ChartHoverBrush");
                 check.IsChecked = false;
-                WaitForRibbonGlyph(mark, false);
+                CheckRibbonGlyph(check, false);
                 string uncheckedPath = System.IO.Path.Combine(output, mode + "-Ribbon-Unchecked.png");
                 Render(check, uncheckedPath, 192);
                 var peer = UIElementAutomationPeer.CreatePeerForElement(check);
@@ -127,7 +157,8 @@ internal static partial class StaffMapChecks
                     .GetMethod("Toggle").Invoke(provider, null);
                 Require(check.IsChecked == true && UserStruct.TelephoneVisible == Visibility.Visible,
                     "The themed ribbon checkbox does not toggle or update its application setting.");
-                WaitForRibbonGlyph(mark, true);
+                CheckRibbonGlyph(check, true);
+                CheckHover(check, "ChartHoverBrush");
                 string checkedPath = System.IO.Path.Combine(output, mode + "-Ribbon-Checked.png");
                 Render(check, checkedPath, 192);
                 Require(!File.ReadAllBytes(uncheckedPath).SequenceEqual(File.ReadAllBytes(checkedPath)),
@@ -146,9 +177,10 @@ internal static partial class StaffMapChecks
                 check.ClearValue(cues);
                 check.IsEnabled = false;
                 window.UpdateLayout();
-                Require(surface.Opacity < 1, "Disabled ribbon checkboxes lose their native visual feedback.");
+                Require(check.Opacity < 1, "Disabled ribbon checkboxes lose their visual feedback.");
                 Render(check, System.IO.Path.Combine(output, mode + "-Ribbon-Disabled.png"), 192);
                 check.IsEnabled = true;
+                window.Width = 1180;
                 window.UpdateLayout();
                 Render(ribbon, System.IO.Path.Combine(output, mode + "-Ribbon.png"), 144);
             }
@@ -163,31 +195,6 @@ internal static partial class StaffMapChecks
                     window.Width = 1180;
                     window.UpdateLayout();
                     CheckRibbonCaptions(tab);
-                    if (tab == home)
-                    {
-                        var group = home.Items.OfType<RibbonGroup>()
-                            .Single(item => (string)item.Header == "Organizations");
-
-                        // At larger text sizes the ribbon can move the actions into a popup.
-                        if (group.IsCollapsed)
-                        {
-                            group.IsDropDownOpen = true;
-                            DrainPresenceEvents();
-                            window.UpdateLayout();
-                        }
-                        foreach (var action in group.Items.Cast<Control>())
-                        {
-                            var icon = Descendants<Image>(action).First(image => image.IsVisible);
-                            var caption = (string)action.GetValue(RibbonControlService.LabelProperty);
-                            var text = Descendants<TextBlock>(action)
-                                .First(item => item.IsVisible && item.Text == caption);
-                            var start = text.ContentStart.GetCharacterRect(LogicalDirection.Forward).TopLeft;
-                            double gap = text.TranslatePoint(start, action).X -
-                                icon.TranslatePoint(new Point(icon.ActualWidth, 0), action).X;
-                            Require(gap >= 5, caption + " has insufficient space between its icon and label.");
-                        }
-                        group.IsDropDownOpen = false;
-                    }
                     window.Width = 760;
                     window.UpdateLayout();
                     if (tab == home) CheckLayoutButtons(false);
@@ -197,11 +204,17 @@ internal static partial class StaffMapChecks
                         Require(Descendants<Image>(group).Any(icon => icon.IsVisible &&
                             icon.Source is DrawingImage image && !image.Drawing.Bounds.IsEmpty),
                             "Missing collapsed ribbon icon for " + group.Header);
+                        var button = (RibbonToggleButton)group.Template.FindName("PART_ToggleButton", group);
+                        CheckHover(button, "ChartHoverBrush");
                         group.IsDropDownOpen = true;
                         try
                         {
                             DrainPresenceEvents();
                             window.UpdateLayout();
+                            Require(Descendants<Border>(group).Any(border =>
+                                border.Background == window.FindResource("ChartSelectedBrush") &&
+                                border.BorderBrush == window.FindResource("ChartAccentBrush")),
+                                group.Header + " lacks an open state.");
                             CheckRibbonCaption(group);
                             var popup = (Popup)group.Template.FindName("PART_Popup", group);
                             Render((FrameworkElement)popup.Child, System.IO.Path.Combine(output,
@@ -217,17 +230,59 @@ internal static partial class StaffMapChecks
                         "Ribbon-" + tab.Header + "-Restored-" + fontSize + ".png"), 192);
                 }
             }
+
+            // Keep the last Home group reachable without scrolling even with wide characters.
+            home.IsSelected = true;
+            ribbon.FontFamily = new FontFamily("Consolas");
+            ribbon.FontSize = 18;
+            window.Width = window.MinWidth;
+            window.UpdateLayout();
+            CheckLayoutButtons(false);
+            var appearance = (RibbonGroup)window.FindName("oAppearanceGroup");
+            Require(appearance.IsVisible &&
+                appearance.TranslatePoint(new Point(appearance.ActualWidth, 0), ribbon).X <= ribbon.ActualWidth,
+                "The narrow ribbon clips Appearance at a larger text size.");
         });
     }
 
     private static void CheckRibbonCaptions(RibbonTab tab)
     {
+        var overlay = (Shape)tab.Template.FindName("OverlayRect", tab);
+        Require(overlay.Fill == tab.FindResource("ChartSurfaceBrush"),
+            tab.Header + " shows the framework gradient behind the ribbon groups.");
         foreach (RibbonGroup group in tab.Items)
             if (group.IsVisible && !group.IsCollapsed) CheckRibbonCaption(group);
     }
 
     private static void CheckRibbonCaption(RibbonGroup group)
     {
+        // Check the rendered label and glyph across all tabs, including the collapsed group popups.
+        foreach (var action in group.Items.OfType<Control>().Where(item => item.IsVisible))
+        {
+            string caption = RibbonControlService.GetLabel(action);
+            if (string.IsNullOrEmpty(caption)) continue;
+            var size = RibbonControlService.GetControlSizeDefinition(action);
+            if (size?.IsLabelVisible == false) continue;
+            var label = Descendants<TextBlock>(action).First(item => item.IsVisible && item.Text == caption);
+            CheckSingleLine(label, action);
+            if (size?.ImageSize != RibbonImageSize.Small || action is RibbonCheckBox) continue;
+            var icon = Descendants<Image>(action).First(image => image.IsVisible);
+            var start = label.ContentStart.GetCharacterRect(LogicalDirection.Forward).TopLeft;
+            double gap = label.TranslatePoint(start, action).X -
+                icon.TranslatePoint(new Point(icon.ActualWidth, 0), action).X;
+            Require(gap >= 5, caption + " has insufficient space between its icon and label.");
+        }
+
+        // Labeled pickers should form one aligned column with a visible gap between rows.
+        Rect previous = Rect.Empty;
+        foreach (var picker in group.Items.OfType<Grid>().SelectMany(grid => grid.Children.OfType<ComboBox>()))
+        {
+            if (!picker.IsVisible) continue;
+            var bounds = new Rect(picker.TranslatePoint(new Point(), group), picker.RenderSize);
+            Require(previous.IsEmpty || Math.Abs(previous.Left - bounds.Left) < 1 &&
+                bounds.Top - previous.Bottom >= 1, group.Header + " pickers touch or wrap into another column.");
+            previous = bounds;
+        }
         foreach (var label in group.Items.OfType<Grid>().SelectMany(grid => grid.Children.OfType<Label>()))
         {
             if (!label.IsVisible) continue;
@@ -246,16 +301,15 @@ internal static partial class StaffMapChecks
             "; inRow=" + inRow + "; max=" + header.MaxHeight + "; margin=" + header.Margin);
     }
 
-    private static void WaitForRibbonGlyph(Shape mark, bool visible)
+    private static void CheckRibbonGlyph(RibbonCheckBox check, bool visible)
     {
-        DateTime deadline = DateTime.UtcNow.AddSeconds(2);
-        while ((visible ? mark.Opacity < .99 : mark.Opacity > .01) && DateTime.UtcNow < deadline)
-        {
-            DrainPresenceEvents();
-            Thread.Sleep(10);
-        }
-        mark.UpdateLayout();
-        Require(visible ? mark.Opacity >= .99 : mark.Opacity <= .01,
-            "The ribbon check mark does not follow its checked state.");
+        check.UpdateLayout();
+        var box = (Border)check.Template.FindName("PART_CheckBorder", check);
+        var mark = (Shape)check.Template.FindName("CheckMark", check);
+        Require(check.IsVisible && mark.Opacity == (visible ? 1 : 0) &&
+            box.Background == check.FindResource(visible ? "ChartAccentBrush" : "ChartControlBrush") &&
+            mark.Stroke == check.FindResource("ChartSurfaceBrush") &&
+            check.Foreground == check.FindResource("ChartTextBrush"),
+            "The ribbon check mark does not follow the theme or checked state.");
     }
 }

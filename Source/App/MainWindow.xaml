@@ -47,6 +47,20 @@
             </RibbonGroupSizeDefinition>
             <RibbonGroupSizeDefinition IsCollapsed="True"/>
         </RibbonGroupSizeDefinitionBaseCollection>
+        <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+            <Setter Property="BorderThickness" Value="3,0,0,0"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Margin" Value="2,1"/>
+            <Style.Triggers>
+                <Trigger Property="IsHighlighted" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource ChartHoverBrush}"/>
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource ChartSelectedBrush}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource ChartAccentBrush}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
         <DataTemplate x:Key="ToolbarButtonContent">
             <StackPanel Orientation="Horizontal">
                 <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -92,32 +106,57 @@
                 Foreground="{DynamicResource ChartTextBrush}" MouseOverBackground="{DynamicResource ChartHoverBrush}"
                 CheckedBackground="{DynamicResource ChartSelectedBrush}"
                 CheckedBorderBrush="{DynamicResource ChartAccentBrush}"
-                MouseOverBorderBrush="{DynamicResource ChartBorderBrush}"
+                MouseOverBorderBrush="Transparent"
                 PressedBackground="{DynamicResource ChartSelectedBrush}"
                 PressedBorderBrush="{DynamicResource ChartAccentBrush}"
                 FocusedBackground="{DynamicResource ChartHoverBrush}"
                 FocusedBorderBrush="{DynamicResource ChartAccentBrush}">
             <Ribbon.Resources>
-                <Style TargetType="RibbonGroup" BasedOn="{StaticResource {x:Type RibbonGroup}}">
-                    <Setter Property="Margin" Value="4,0"/>
+                <Style x:Key="RibbonAction" TargetType="Control">
+                    <Setter Property="Margin" Value="1"/>
+                    <Setter Property="MinHeight" Value="{DynamicResource RibbonItemHeight}"/>
+                    <Setter Property="Padding" Value="2,0"/>
+                    <Setter Property="RibbonControlService.CornerRadius" Value="4"/>
                 </Style>
-                <Style TargetType="RibbonToggleButton">
-                    <Setter Property="Margin" Value="2,0"/>
+                <Style TargetType="RibbonButton" BasedOn="{StaticResource RibbonAction}"/>
+                <Style TargetType="RibbonMenuButton" BasedOn="{StaticResource RibbonAction}"/>
+                <Style TargetType="RibbonToggleButton" BasedOn="{StaticResource RibbonAction}">
                     <Style.Triggers>
+                        <DataTrigger Binding="{Binding ControlSizeDefinition.ImageSize,
+                                              RelativeSource={RelativeSource Self}}" Value="Large">
+                            <Setter Property="MinHeight" Value="{DynamicResource RibbonLargeItemHeight}"/>
+                        </DataTrigger>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter Property="CheckedBackground" Value="{DynamicResource ChartHoverBrush}"/>
+                            <Setter Property="CheckedBackground" Value="{DynamicResource ChartSelectedHoverBrush}"/>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter Property="CheckedBorderBrush" Value="{DynamicResource ChartTextBrush}"/>
                         </Trigger>
                     </Style.Triggers>
                 </Style>
-                <Style TargetType="RibbonButton">
-                    <Setter Property="Margin" Value="2,1"/>
+                <Style TargetType="RibbonTwoLineText">
+                    <Setter Property="Padding" Value="4,0,1,0"/>
+                    <Style.Triggers>
+                        <Trigger Property="HasTwoLines" Value="True">
+                            <Setter Property="Padding" Value="4,0"/>
+                        </Trigger>
+                        <Trigger Property="Text" Value="{x:Null}">
+                            <Setter Property="Padding" Value="0"/>
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+                <Style TargetType="Label" BasedOn="{StaticResource {x:Type Label}}">
+                    <Setter Property="Padding" Value="5,0,6,0"/>
+                    <Setter Property="VerticalContentAlignment" Value="Center"/>
                 </Style>
                 <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
-                    <Setter Property="MinHeight" Value="22"/>
-                    <Setter Property="Margin" Value="2,0"/>
+                    <Setter Property="MinHeight" Value="{DynamicResource RibbonItemHeight}"/>
+                    <Setter Property="Margin" Value="1"/>
+                </Style>
+                <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                    <Setter Property="MinHeight" Value="{DynamicResource RibbonItemHeight}"/>
+                    <Setter Property="Margin" Value="1"/>
+                    <Setter Property="VerticalContentAlignment" Value="Center"/>
                 </Style>
             </Ribbon.Resources>
             <Ribbon.TitleTemplate>
@@ -203,16 +242,6 @@
                                   ToolTipTitle="Redo (Ctrl+Y)" KeyTip="Y"/>
                 </RibbonGroup>
                 <RibbonGroup x:Name="oLayoutStyleGroup" Header="Layout" LargeImageSource="{StaticResource TreeIcon}">
-                    <RibbonGroup.Resources>
-                        <Style TargetType="RibbonTwoLineText">
-                            <Setter Property="Padding" Value="4,0"/>
-                            <Style.Triggers>
-                                <Trigger Property="Text" Value="{x:Null}">
-                                    <Setter Property="Padding" Value="0"/>
-                                </Trigger>
-                            </Style.Triggers>
-                        </Style>
-                    </RibbonGroup.Resources>
                     <RibbonToggleButton x:Name="oLayoutTreeVertical" Label="Tree" Tag="VerticalTree" KeyTip="T"
                                         ToolTipTitle="Vertical Tree" LargeImageSource="{StaticResource TreeIcon}"
                                         IsChecked="True"/>
@@ -257,14 +286,6 @@
                                         ToolTipTitle="Sunburst" SmallImageSource="{local:FontGlyph &#xEB05;}"/>
                 </RibbonGroup>
                 <RibbonGroup Header="Organizations" LargeImageSource="{StaticResource TreeIcon}">
-                    <RibbonGroup.Resources>
-                        <Style TargetType="RibbonButton">
-                            <Setter Property="Margin" Value="2,0"/>
-                        </Style>
-                        <Style TargetType="RibbonTwoLineText">
-                            <Setter Property="Padding" Value="5,0,0,0"/>
-                        </Style>
-                    </RibbonGroup.Resources>
                     <RibbonButton Label="New Organization" SmallImageSource="{StaticResource NewIcon}"
                                   Click="NewProject_Click" ToolTipTitle="New Organization (Ctrl+N)"/>
                     <RibbonButton x:Name="oRefresh" Label="Import From AD"
@@ -277,6 +298,12 @@
                         <RibbonMenuItem x:Name="oRefreshAllUsers" Header="Refresh All Users..."
                                         Click="RefreshDirectory_Click"/>
                     </RibbonMenuButton>
+                </RibbonGroup>
+                <RibbonGroup x:Name="oMetricsGroup" Header="Metrics" Visibility="Collapsed"
+                             LargeImageSource="{local:FontGlyph &#xE9D2;}"
+                             GroupSizeDefinitions="{StaticResource TextOnlyGroup}">
+                    <RibbonCheckBox x:Name="oShowMetrics" Label="Workforce"
+                                    Checked="ShowMetrics_Changed" Unchecked="ShowMetrics_Changed"/>
                 </RibbonGroup>
                 <RibbonGroup x:Name="oInformationGroup" Header="Information"
                              LargeImageSource="{StaticResource DetailsIcon}"
@@ -295,12 +322,7 @@
                     <RibbonCheckBox x:Name="oShowTitle" Label="Job Title"/>
                     <RibbonCheckBox x:Name="oShowEmployeeNumber" Label="Employee Number"/>
                 </RibbonGroup>
-                <RibbonGroup x:Name="oMetricsGroup" Header="Metrics" Visibility="Collapsed"
-                             LargeImageSource="{local:FontGlyph &#xE9D2;}">
-                    <RibbonCheckBox x:Name="oShowMetrics" Label="Workforce"
-                                    Checked="ShowMetrics_Changed" Unchecked="ShowMetrics_Changed"/>
-                </RibbonGroup>
-                <RibbonGroup Header="Appearance" LargeImageSource="{local:FontGlyph &#xE790;}"
+                <RibbonGroup x:Name="oAppearanceGroup" Header="Appearance" LargeImageSource="{local:FontGlyph &#xE790;}"
                              GroupSizeDefinitions="{StaticResource TextOnlyGroup}">
                     <ComboBox x:Name="oThemeSelection" Width="176" SelectedIndex="0" SelectedValuePath="Tag"
                               IsEditable="False" SelectionChanged="Theme_SelectionChanged"
@@ -391,7 +413,7 @@
                 </RibbonGroup>
                 <RibbonGroup Header="Save Current View" LargeImageSource="{StaticResource SaveIcon}"
                              GroupSizeDefinitions="{StaticResource ThreeRowGroup}">
-                    <TextBox x:Name="oViewName" Width="180" MaxLength="80" Padding="4,2"
+                    <TextBox x:Name="oViewName" Width="180" MaxLength="80" Padding="5,0"
                              AutomationProperties.Name="View Name" ToolTip="Name For The Current View"/>
                     <RibbonButton Label="Save View" SmallImageSource="{StaticResource SaveIcon}"
                                   Click="SaveView_Click"/>

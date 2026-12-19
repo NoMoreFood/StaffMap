@@ -118,10 +118,10 @@ namespace StaffMap
                             continue;
                         }
                         var tab = new RibbonTab { Header = fields.Key };
-                        tab.Loaded += (sender, args) => AppTheme.StyleRibbon(tab);
                         foreach (var field in fields) tab.Items.Add(CreateFieldGroup(field));
                         customTabs.Add(tab);
                         oRibbon.Items.Add(tab);
+                        AppTheme.StyleRibbon(tab);
                         if (string.Equals(fields.Key, selected, StringComparison.OrdinalIgnoreCase))
                             tab.IsSelected = true;
                     }
@@ -146,7 +146,6 @@ namespace StaffMap
                 Style = (Style)FindResource("InformationToggle") };
             toggle.SetResourceReference(RibbonControlService.SmallImageSourceProperty, "DetailsIcon");
             AutomationProperties.SetName(toggle, "Show " + field.Label);
-            toggle.Loaded += (sender, args) => AppTheme.StyleRibbon(toggle);
             fieldToggles.Add(toggle);
             return toggle;
         }

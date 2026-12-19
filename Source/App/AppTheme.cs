@@ -1,5 +1,6 @@
 ﻿using Microsoft.Win32;
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -49,6 +50,7 @@ namespace StaffMap
             { "ChartControlBrush", "#2B3544" },
             { "ChartHoverBrush", "#3A4B61" },
             { "ChartSelectedBrush", "#35577D" },
+            { "ChartSelectedHoverBrush", "#426B95" },
             { "ChartSelectedTextBrush", "#E8EDF5" },
             { "ChartAccentBrush", "#8FC7FF" },
             { "ChartSearchBrush", "#514322" },
@@ -171,9 +173,8 @@ namespace StaffMap
 
         private static readonly string[] RibbonBackgrounds =
         { "groupsBorder", "titleBarBackground", "PopupOverlayBorder",
-            "SubMenuInnerBorder", "SideBarOverlay", "ResizeControl", "PopupBorder", "MenuBorder",
-            "OpaqueRect", "OverlayRect", "InnerOverlayRect", "CollapsedPopupBackgroundBorder",
-            "PART_CheckBorder" };
+            "SubMenuInnerBorder", "ResizeControl", "PopupBorder", "MenuBorder",
+            "OpaqueRect", "OverlayRect", "InnerOverlayRect", "CollapsedPopupBackgroundBorder" };
 
         internal static void StyleRibbon(Control control)
         {
@@ -187,16 +188,14 @@ namespace StaffMap
                 var element = control.Template.FindName(name, control) as FrameworkElement;
                 DependencyProperty background = element is Border ? Border.BackgroundProperty :
                     element is Panel ? Panel.BackgroundProperty : element is Shape ? Shape.FillProperty : null;
-                if (control is Ribbon && name == "groupsBorder" && element != null)
-                    element.Height = 104; // Reserve space for three rows and padded group captions.
-                if (control is RibbonCheckBox && name == "PART_CheckBorder" && element != null)
-                    element.Margin = new Thickness(0, 0, 4, 0);
                 if (background == null) continue;
                 if (highContrast) element.ClearValue(background);
                 else element.SetResourceReference(background, "ChartSurfaceBrush");
             }
             if (control is Ribbon ribbon)
             {
+                if (ribbon.Template.FindName("groupsBorder", ribbon) is Border band)
+                    band.SetResourceReference(FrameworkElement.HeightProperty, "RibbonGroupsHeight");
                 foreach (RibbonTab tab in ribbon.Items) StyleRibbon(tab);
             }
             else if (control is RibbonTab tab)
@@ -209,16 +208,24 @@ namespace StaffMap
                     header.MaxHeight = double.PositiveInfinity;
                     header.Margin = new Thickness(2, 1, 2, 4);
                 }
+                if (group.Template.FindName("PART_ToggleButton", group) is RibbonToggleButton button)
+                {
+                    if (highContrast) button.ClearValue(Control.TemplateProperty);
+                    else button.SetResourceReference(Control.TemplateProperty, "CollapsedGroupButton");
+                }
                 foreach (object item in group.Items)
-                    if (item is RibbonCheckBox || item is RibbonMenuButton || item is RibbonToggleButton)
+                    if (item is RibbonButton || item is RibbonMenuButton || item is RibbonToggleButton)
                         StyleRibbon((Control)item);
             }
             else if (control is RibbonMenuButton menu)
             {
-                foreach (object item in menu.Items)
-                    if (item is RibbonMenuItem entry) StyleRibbon(entry);
+                if (menu.Template.FindName("PART_ToggleButton", menu) is RibbonToggleButton button)
+                {
+                    button.SetResourceReference(FrameworkElement.MinHeightProperty, "RibbonItemHeight");
+                    StyleRibbon(button);
+                }
             }
-            else if (control is RibbonToggleButton)
+            else if (control is RibbonButton || control is RibbonToggleButton)
             {
                 // Leave selection and focus to the themed outer border without the native gold rim and gloss.
                 if (control.Template.FindName("InnerBorder", control) is Border inner)
@@ -232,40 +239,10 @@ namespace StaffMap
                     else middle.Background = null;
                 }
 
-                // Center the icon and caption together without reserving an empty second line.
+                // Use the active font's line height and center the icon with its single-line caption.
+                if (control.Template.FindName("TwoLineText", control) is RibbonTwoLineText text)
+                    text.LineHeight = double.NaN;
                 if (control.Template.FindName("Grid", control) is Grid caption) caption.MinHeight = 0;
-            }
-            else if (control is RibbonCheckBox)
-            {
-                // Keep native state transitions without their fixed pale glass overlay.
-                if (control.Template.FindName("MiddleBorder", control) is Border middle)
-                {
-                    if (highContrast)
-                    {
-                        middle.ClearValue(FrameworkElement.MarginProperty);
-                        middle.ClearValue(Border.BorderThicknessProperty);
-                    }
-                    else
-                    {
-                        middle.Margin = new Thickness(0);
-                        middle.BorderThickness = new Thickness(0);
-                    }
-                }
-                if (control.Template.FindName("InnerBorder", control) is FrameworkElement overlay)
-                {
-                    if (highContrast) overlay.ClearValue(UIElement.VisibilityProperty);
-                    else overlay.Visibility = Visibility.Collapsed;
-                }
-                if (control.Template.FindName("CheckMark", control) is Shape check)
-                {
-                    if (highContrast) check.ClearValue(Shape.StrokeProperty);
-                    else check.Stroke = null;
-                }
-                if (control.Template.FindName("FocusVisual", control) is Shape focus)
-                {
-                    if (highContrast) focus.ClearValue(Shape.StrokeProperty);
-                    else focus.SetResourceReference(Shape.StrokeProperty, "ChartAccentBrush");
-                }
             }
         }
 
@@ -277,6 +254,22 @@ namespace StaffMap
 
         private void InitializeTheme()
         {
+            // Size the three rows and their caption together, including when the application font changes.
+            void SizeRibbon(object sender, EventArgs args)
+            {
+                double line = Math.Ceiling(oRibbon.FontFamily.LineSpacing * oRibbon.FontSize);
+                double item = Math.Max(24, line + 6);
+                double rows = 3 * (item + 2);
+                oRibbon.Resources["RibbonItemHeight"] = item;
+                oRibbon.Resources["RibbonLargeItemHeight"] = rows - 2;
+                oRibbon.Resources["RibbonGroupsHeight"] = rows + line + 16;
+            }
+            var font = DependencyPropertyDescriptor.FromProperty(FontFamilyProperty, typeof(Ribbon));
+            var size = DependencyPropertyDescriptor.FromProperty(FontSizeProperty, typeof(Ribbon));
+            font.AddValueChanged(oRibbon, SizeRibbon);
+            size.AddValueChanged(oRibbon, SizeRibbon);
+            SizeRibbon(null, EventArgs.Empty);
+
             // Center File menu key tips in the gap between the item label and its shortcut.
             foreach (var entry in oRibbon.ApplicationMenu.Items)
                 if (entry is RibbonApplicationMenuItem item)
@@ -301,7 +294,12 @@ namespace StaffMap
                 themeSource.AddHook(ThemeWindowMessage);
                 ApplyTheme();
             };
-            Closed += (sender, args) => themeSource?.RemoveHook(ThemeWindowMessage);
+            Closed += (sender, args) =>
+            {
+                font.RemoveValueChanged(oRibbon, SizeRibbon);
+                size.RemoveValueChanged(oRibbon, SizeRibbon);
+                themeSource?.RemoveHook(ThemeWindowMessage);
+            };
             ApplyTheme();
         }
 

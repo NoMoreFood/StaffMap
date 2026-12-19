@@ -72,7 +72,7 @@ internal static partial class StaffMapChecks
                 Tab().IsSelected = true;
                 window.UpdateLayout();
                 var toggle = Group("Employment Type").Items.OfType<RibbonCheckBox>().Single();
-                WaitForRibbonGlyph((System.Windows.Shapes.Shape)toggle.Template.FindName("CheckMark", toggle), true);
+                CheckRibbonGlyph(toggle, true);
                 CheckRibbonCaptions(Tab());
                 var employmentFilter = Filter("Employment Type");
                 Require(!employmentFilter.IsEditable && employmentFilter.Items.Cast<KeyValuePair<string, string>>()
@@ -198,9 +198,14 @@ internal static partial class StaffMapChecks
             DrainPresenceEvents();
             window.UpdateLayout();
             var companyToggle = Toggle("Company");
-            WaitForRibbonGlyph((System.Windows.Shapes.Shape)companyToggle.Template.FindName("CheckMark", companyToggle),
-                true);
+            if (group.IsCollapsed)
+            {
+                group.IsDropDownOpen = true;
+                DrainPresenceEvents();
+            }
+            CheckRibbonGlyph(companyToggle, true);
             Render(group, Path.Combine(output, "Configured-Information.png"), 144);
+            group.IsDropDownOpen = false;
 
             // Configured checkboxes remain reachable in the narrow ribbon's popup at a larger text size.
             ((Ribbon)window.FindName("oRibbon")).FontSize = 18;

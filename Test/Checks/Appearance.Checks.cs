@@ -3,6 +3,7 @@ using System;
 using System.Configuration;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -12,6 +13,32 @@ using System.Windows.Media;
 
 internal static partial class StaffMapChecks
 {
+    private static void CheckHover(Control action, string brush)
+    {
+        // Exercise the real template triggers without moving the desktop pointer to the test window.
+        var window = Window.GetWindow(action);
+        var hover = (DependencyPropertyKey)typeof(UIElement).GetField("IsMouseOverPropertyKey",
+            BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+        var bounds = new Rect(action.TranslatePoint(new Point(), window), action.RenderSize);
+        action.SetValue(hover, true);
+        try
+        {
+            window.UpdateLayout();
+            var surfaces = Descendants<Border>(action).Where(border => border.IsVisible).ToList();
+            Require(surfaces.Count(b => b.Background == window.FindResource(brush)) == 1 &&
+                !surfaces.Any(b => b.Background is GradientBrush || b.BorderBrush is GradientBrush) &&
+                bounds == new Rect(action.TranslatePoint(new Point(), window), action.RenderSize),
+                action.Name + " has a missing, layered or shifting hover highlight.");
+            if (brush == "ChartSelectedHoverBrush")
+                Require(surfaces.Any(border => border.BorderBrush == window.FindResource("ChartAccentBrush")),
+                    "Hovering the active button hides its selection.");
+            if (action is RibbonTabHeader)
+                Require(surfaces.Any(border => border.Background == window.FindResource("ChartAccentBrush")),
+                    "Hovering the active tab hides its selection.");
+        }
+        finally { action.ClearValue(hover); }
+    }
+
     private static void CheckAppearance(MainWindow window, string output)
     {
         var rules = NameRules(@"<displayNameRules>

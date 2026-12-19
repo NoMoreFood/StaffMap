@@ -13,6 +13,7 @@
             <SolidColorBrush x:Key="ChartControlBrush" Color="#F5F7FA"/>
             <SolidColorBrush x:Key="ChartHoverBrush" Color="#E5EDF6"/>
             <SolidColorBrush x:Key="ChartSelectedBrush" Color="#D4E5FA"/>
+            <SolidColorBrush x:Key="ChartSelectedHoverBrush" Color="#C3DCF8"/>
             <SolidColorBrush x:Key="ChartSelectedTextBrush" Color="#203048"/>
             <SolidColorBrush x:Key="ChartAccentBrush" Color="#1264AE"/>
             <SolidColorBrush x:Key="ChartSearchBrush" Color="LemonChiffon"/>
@@ -328,31 +329,33 @@
     </Style>
     <Style TargetType="ComboBoxItem">
         <Setter Property="Foreground" Value="{DynamicResource ChartTextBrush}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="Padding" Value="6,4"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBoxItem">
-                    <Border x:Name="Surface" Background="Transparent" Padding="{TemplateBinding Padding}">
+                    <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            BorderBrush="{TemplateBinding BorderBrush}">
                         <ContentPresenter/>
                     </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsHighlighted" Value="True">
-                            <Setter TargetName="Surface" Property="Background"
-                                    Value="{DynamicResource ChartSelectedBrush}"/>
-                            <Setter Property="Foreground" Value="{DynamicResource ChartSelectedTextBrush}"/>
-                        </Trigger>
-                        <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="Surface" Property="Background"
-                                    Value="{DynamicResource ChartSelectedBrush}"/>
-                            <Setter Property="Foreground" Value="{DynamicResource ChartSelectedTextBrush}"/>
-                        </Trigger>
-                        <Trigger Property="IsEnabled" Value="False">
-                            <Setter Property="Opacity" Value="0.5"/>
-                        </Trigger>
-                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsHighlighted" Value="True">
+                <Setter Property="Background" Value="{DynamicResource ChartSelectedBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource ChartSelectedTextBrush}"/>
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="{DynamicResource ChartSelectedBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource ChartSelectedTextBrush}"/>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.5"/>
+            </Trigger>
+        </Style.Triggers>
     </Style>
     <Style TargetType="ComboBox">
         <Setter Property="Foreground" Value="{DynamicResource ChartTextBrush}"/>
@@ -532,7 +535,7 @@
         <Setter Property="Width" Value="Auto"/>
         <Setter Property="Height" Value="Auto"/>
         <Setter Property="MinWidth" Value="64"/>
-        <Setter Property="MinHeight" Value="26"/>
+        <Setter Property="MinHeight" Value="28"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RibbonApplicationMenu">
@@ -561,6 +564,8 @@
                                         <Trigger Property="IsChecked" Value="True">
                                             <Setter TargetName="Surface" Property="Background"
                                                     Value="{DynamicResource ChartSelectedBrush}"/>
+                                            <Setter TargetName="Surface" Property="BorderBrush"
+                                                    Value="{DynamicResource ChartAccentBrush}"/>
                                             <Setter TargetName="Surface" Property="TextElement.Foreground"
                                                     Value="{DynamicResource ChartSelectedTextBrush}"/>
                                         </Trigger>
@@ -598,12 +603,12 @@
             </Setter.Value>
         </Setter>
     </Style>
-    <Style TargetType="RibbonApplicationMenuItem">
+    <Style TargetType="RibbonMenuItem">
         <Setter Property="Foreground" Value="{DynamicResource ChartTextBrush}"/>
         <Setter Property="Padding" Value="12,7"/>
         <Setter Property="Template">
             <Setter.Value>
-                <ControlTemplate TargetType="RibbonApplicationMenuItem">
+                <ControlTemplate TargetType="RibbonMenuItem">
                     <Border x:Name="Surface" Background="Transparent" CornerRadius="3"
                             Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
                         <Grid>
@@ -618,9 +623,12 @@
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="KeyTip" Value="{x:Null}">
+                            <Setter TargetName="ItemLabel" Property="Margin" Value="0"/>
+                        </Trigger>
                         <Trigger Property="IsHighlighted" Value="True">
                             <Setter TargetName="Surface" Property="Background"
-                                    Value="{DynamicResource ChartSelectedBrush}"/>
+                                    Value="{DynamicResource ChartHoverBrush}"/>
                             <Setter Property="Foreground" Value="{DynamicResource ChartSelectedTextBrush}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
@@ -631,15 +639,74 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <Style TargetType="RibbonApplicationMenuItem" BasedOn="{StaticResource {x:Type RibbonMenuItem}}"/>
     <Style TargetType="RibbonCheckBox">
-        <Setter Property="Background" Value="{DynamicResource ChartControlBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource ChartSecondaryTextBrush}"/>
-        <Setter Property="MouseOverBorderBrush" Value="{DynamicResource ChartAccentBrush}"/>
+        <Setter Property="Margin" Value="1"/>
+        <Setter Property="MinHeight" Value="{DynamicResource RibbonItemHeight}"/>
         <Setter Property="Foreground" Value="{DynamicResource ChartTextBrush}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RibbonCheckBox">
+                    <Grid>
+                        <Border x:Name="Surface" Background="Transparent" CornerRadius="4" Padding="5,0,7,0">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border x:Name="PART_CheckBorder" Width="15" Height="15" CornerRadius="2"
+                                        VerticalAlignment="Center" BorderThickness="1"
+                                        Background="{DynamicResource ChartControlBrush}"
+                                        BorderBrush="{DynamicResource ChartSecondaryTextBrush}">
+                                    <Path x:Name="CheckMark" Data="M0,4 L3,7 9,0" StrokeThickness="1.7"
+                                          StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                          Stroke="{DynamicResource ChartSurfaceBrush}" Opacity="0"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Image x:Name="SmallImage" Source="{TemplateBinding SmallImageSource}"
+                                       Width="16" Height="16" Margin="6,0,0,0" Visibility="Collapsed"/>
+                                <TextBlock Text="{TemplateBinding Label}" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Rectangle x:Name="FocusVisual" Stroke="{DynamicResource ChartAccentBrush}" RadiusX="4"
+                                   RadiusY="4" StrokeDashArray="2 2" IsHitTestVisible="False" Visibility="Collapsed"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding ControlSizeDefinition.ImageSize,
+                                              RelativeSource={RelativeSource Self}}" Value="Small">
+                            <Setter TargetName="SmallImage" Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="PART_CheckBorder" Property="Background"
+                                    Value="{DynamicResource ChartAccentBrush}"/>
+                            <Setter TargetName="PART_CheckBorder" Property="BorderBrush"
+                                    Value="{DynamicResource ChartAccentBrush}"/>
+                            <Setter TargetName="CheckMark" Property="Opacity" Value="1"/>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Surface" Property="Background"
+                                    Value="{DynamicResource ChartHoverBrush}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource ChartSelectedTextBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Surface" Property="Background"
+                                    Value="{DynamicResource ChartSelectedBrush}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource ChartSelectedTextBrush}"/>
+                        </Trigger>
+                        <Trigger Property="ShowKeyboardCues" Value="True">
+                            <Setter TargetName="FocusVisual" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="FocusVisual" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
     <Style TargetType="RibbonGroup">
+        <Setter Property="Margin" Value="3,0"/>
         <Setter Property="Background" Value="{DynamicResource ChartSurfaceBrush}"/>
-        <Setter Property="MouseOverBackground" Value="{DynamicResource ChartHoverBrush}"/>
+        <Setter Property="MouseOverBackground" Value="Transparent"/>
         <Setter Property="HeaderTemplate">
             <Setter.Value>
                 <DataTemplate>
@@ -648,13 +715,71 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <ControlTemplate x:Key="CollapsedGroupButton" TargetType="RibbonToggleButton">
+        <Border x:Name="Surface" CornerRadius="4" BorderThickness="1" Margin="0,1,0,3" Padding="4,0"
+                Background="{DynamicResource ChartControlBrush}" BorderBrush="{DynamicResource ChartBorderBrush}"
+                MinWidth="44" SnapsToDevicePixels="True">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Image Source="{TemplateBinding LargeImageSource}" Width="32" Height="32"/>
+                <ContentPresenter Margin="0,5,0,6" HorizontalAlignment="Center"/>
+                <Path Data="M0,0 L4,4 8,0" StrokeThickness="1.5" StrokeLineJoin="Round"
+                      Stroke="{DynamicResource ChartTextBrush}" HorizontalAlignment="Center"/>
+            </StackPanel>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource ChartHoverBrush}"/>
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource ChartSelectedBrush}"/>
+                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource ChartAccentBrush}"/>
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource ChartAccentBrush}"/>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.5"/>
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
     <Style TargetType="RibbonTabHeader">
         <Setter Property="Foreground" Value="{DynamicResource ChartTextBrush}"/>
-        <Setter Property="Background" Value="{DynamicResource ChartSurfaceBrush}"/>
-        <Setter Property="CheckedBackground" Value="{DynamicResource ChartControlBrush}"/>
-        <Setter Property="CheckedBorderBrush" Value="{DynamicResource ChartBorderBrush}"/>
-        <Setter Property="MouseOverBackground" Value="{DynamicResource ChartHoverBrush}"/>
-        <Setter Property="FocusedBackground" Value="{DynamicResource ChartHoverBrush}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Padding" Value="12,3"/>
+        <Setter Property="MinHeight" Value="26"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RibbonTabHeader">
+                    <Border x:Name="PART_OuterBorder" Background="Transparent" Margin="2,0"
+                            BorderBrush="Transparent" BorderThickness="1" CornerRadius="4,4,0,0">
+                        <Grid>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Margin="{TemplateBinding Padding}"/>
+                            <Border x:Name="Indicator" VerticalAlignment="Bottom" Height="2" Margin="6,0"
+                                    CornerRadius="1" Background="{DynamicResource ChartAccentBrush}"
+                                    Visibility="Hidden"/>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="PART_OuterBorder" Property="Background"
+                                    Value="{DynamicResource ChartHoverBrush}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource ChartSelectedTextBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsRibbonTabSelected" Value="True">
+                            <Setter TargetName="Indicator" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="PART_OuterBorder" Property="BorderBrush"
+                                    Value="{DynamicResource ChartAccentBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
     <Style TargetType="ToolTip">
         <Setter Property="FontFamily" Value="{DynamicResource AppFontFamily}"/>
