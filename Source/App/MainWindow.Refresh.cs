@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Configuration;
 using System.Threading.Tasks;
 using System.Windows;
 
@@ -37,6 +38,7 @@ namespace StaffMap
             SetBusy(true, "Applying Attribute Map...");
             try
             {
+                ConfigurationManager.RefreshSection("appSettings");
                 if (Document != null)
                 {
                     var chart = await Task.Run(() => Document.ToChart());

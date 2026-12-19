@@ -92,6 +92,10 @@ internal static partial class StaffMapChecks
                     Require(Result() == "Alex Morgan", "The group preview ignored a membership change.");
                     Press("Move Up");
                     Select("displayTextRules");
+                    Control<TextBox>("One Manager").Text = "Team Coordinator";
+                    Control<TextBox>("Multiple Managers").Text = "Team Coordinators";
+                    DrainPresenceEvents();
+                    Render(editor, System.IO.Path.Combine(output, "Directory-ChartText.png"), 144);
                     Press("Add Rule");
                     Control<ComboBox>("Apply To").SelectedItem = "Department";
                     var pattern = Control<TextBox>("Pattern");
@@ -200,18 +204,40 @@ internal static partial class StaffMapChecks
             {
                 window.Show();
                 var department = new OrgLevelConstruction.OrgLevel { Description = "Department of Design" };
-                department.oReports.Add(User("Alex", "Northwind", "Seattle"));
+                var branch = new OrgLevelConstruction.OrgLevel { Description = "Product" };
+                department.oSubs.Add(branch);
+                var solo = new OrgLevelConstruction.OrgLevel { Description = "Research" };
+                var shared = new OrgLevelConstruction.OrgLevel { Description = "Design" };
+                branch.oSubs.AddRange(new[] { solo, shared });
+                solo.oManagers.Add(User("Alex", "Northwind", "Seattle"));
+                shared.oManagers.Add(User("Sam", "Northwind", "Seattle"));
+                shared.oManagers.Add(User("Jo", "Northwind", "Seattle"));
                 Complete(ImportFixture(window, OrganizationDocument.FromChart(department)));
                 byte[] before = OrganizationFile.Serialize(window.Document);
                 var ribbon = (Ribbon)window.FindName("oRibbon");
+                var canvas = (Canvas)window.FindName("oCanvas");
+                TextBlock Label(string team) => (TextBlock)Descendants<OrgLevelControl>(canvas)
+                    .Single(card => card.Organization.Description == team).FindName("oManagerLabel");
+                ((RibbonToggleButton)window.FindName("oLayoutOverview")).IsChecked = true;
+                Require(Label("Research").Text == "Manager" && Label("Design").Text == "Managers",
+                    "The default team labels do not reflect the number of managers.");
                 Require(!ribbon.Items.OfType<RibbonTab>().Any(t => (string)t.Header == "Locations"),
                     "The initial chart contains the unsaved ribbon.");
                 File.Copy(copy, path, true);
                 Complete(window.ApplyDirectorySettingsAsync());
                 Require(window.DocumentDirty && before.SequenceEqual(OrganizationFile.Serialize(window.Document)) &&
                     ribbon.Items.OfType<RibbonTab>().Any(t => (string)t.Header == "Locations") &&
-                    Descendants<TextBlock>((Canvas)window.FindName("oCanvas")).Any(text => text.Text == "SEA"),
+                    Descendants<TextBlock>(canvas).Any(text => text.Text == "SEA"),
                     "Refreshing settings lost project edits or did not refresh the chart.");
+                foreach (string layout in new[] { "oLayoutOverview", "oLayoutColumns" })
+                {
+                    ((RibbonToggleButton)window.FindName(layout)).IsChecked = true;
+                    window.UpdateLayout();
+                    Require(Label("Research").IsVisible && Label("Research").Text == "Team Coordinator" &&
+                        Label("Design").IsVisible && Label("Design").Text == "Team Coordinators",
+                        "The saved team labels were not applied to " + layout + ".");
+                    CheckSingleLine(Label("Design"), canvas);
+                }
                 var undo = window.UndoEditAsync();
                 Complete(undo);
                 Require(undo.Result && window.Document.People.Count == 0,

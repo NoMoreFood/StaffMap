@@ -45,7 +45,7 @@
                 </StackPanel>
             </Button>
             <DockPanel x:Name="oManagers" Grid.Row="1" Grid.ColumnSpan="5" Margin="4,0,4,2">
-                <TextBlock x:Name="oLeadLabel" VerticalAlignment="Top" Margin="0,0,5,0" Visibility="Collapsed"
+                <TextBlock x:Name="oManagerLabel" VerticalAlignment="Top" Margin="0,0,5,0" Visibility="Collapsed"
                            Foreground="{DynamicResource ChartSecondaryTextBrush}"/>
                 <StackPanel x:Name="oManagerStackPanel" TextElement.FontWeight="SemiBold"/>
             </DockPanel>

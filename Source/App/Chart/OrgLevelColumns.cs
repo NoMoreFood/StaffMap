@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Configuration;
 using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
@@ -18,6 +19,8 @@ namespace StaffMap
         {
             var root = oActiveOrgLevel;
             bool overview = ShowingOverview;
+            var settings = ConfigurationManager.AppSettings;
+            var labels = (settings["ManagerLabel"] ?? "Manager", settings["ManagersLabel"] ?? "Managers");
             double minimumWidth = Math.Ceiling(FontSize * (overview ? 20.3 : 26));
             double gap = Math.Round(14 * spacing);
             var chart = new StackPanel { UseLayoutRounding = true };
@@ -78,7 +81,7 @@ namespace StaffMap
                 {
                     var card = Card(level, parent, depth);
                     bool separator = stack.Children.Count > (focused ? 0 : 1);
-                    card.FormatBranch(focused ? 2 : depth, branch, overview, spacing, separator);
+                    card.FormatBranch(focused ? 2 : depth, branch, overview, spacing, separator, labels);
                     stack.Children.Add(card);
                     if (!level.IsCollapsed && depth + 1 < visibleLevels)
                         foreach (var child in level.oSubs) AddBranch(child, card, depth + 1);
@@ -235,7 +238,8 @@ namespace StaffMap
             }
         }
 
-        internal void FormatBranch(int depth, string branch, bool overview, double spacing, bool separator)
+        internal void FormatBranch(int depth, string branch, bool overview, double spacing, bool separator,
+            (string Singular, string Plural) labels)
         {
             string accent = branch + "TextBrush", tint = branch + "Brush";
             double margin = overview ? 14 : 11;
@@ -287,9 +291,11 @@ namespace StaffMap
             string action = "Focus on " + Organization.Caption + " (" + oHeadcount.Text + ")";
             oFocusButton.ToolTip = action;
             AutomationProperties.SetName(oFocusButton, action);
-            oLeadLabel.Text = oManagerStackPanel.Children.Count == 1 ? "Lead" : "Leads";
-            oLeadLabel.FontSize = FontSize - (overview ? 1 : 2);
-            oLeadLabel.Visibility = Visibility.Visible;
+            oManagerLabel.Text = DisplayNameRules.SingleLine(oManagerStackPanel.Children.Count == 1 ?
+                labels.Singular : labels.Plural);
+            oManagerLabel.FontSize = FontSize - (overview ? 1 : 2);
+            oManagerLabel.Visibility = string.IsNullOrWhiteSpace(oManagerLabel.Text) ?
+                Visibility.Collapsed : Visibility.Visible;
             Place(oFocusButton, 0, 3);
             if (overview)
             {
@@ -301,7 +307,7 @@ namespace StaffMap
             {
                 oOrgGrid.SetResourceReference(TextElement.ForegroundProperty, accent);
                 oFocusButton.Margin = new Thickness(10, 0, 0, 0);
-                oLeadLabel.Margin = new Thickness(0, 1, 1, 0);
+                oManagerLabel.Margin = new Thickness(0, 1, 1, 0);
                 Place(oOrgGrid, 0, 0);
                 Place(oContactTools, 0, 1);
                 Place(oManagers, 0, 2);

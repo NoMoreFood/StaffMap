@@ -188,8 +188,12 @@ namespace StaffMap
                     ListChildren("Rules");
                     break;
                 case "displayTextRules":
-                    oHelp.Text = "Shorten or hide chart text. Rules run in order and leave saved data, contact " +
-                        "addresses and CSV values intact.";
+                    oHelp.Text = "Customize team labels or shorten chart text. Rules run in order and leave " +
+                        "saved data, contact addresses and CSV values intact.";
+                    Heading("Team Labels");
+                    Setting("One Manager", settings.ManagerLabel);
+                    Setting("Multiple Managers", settings.ManagersLabel);
+                    Hint("These labels appear in Overview and Rosters. Leave a field blank to hide its label.");
                     ActionButton("Add Rule", () => AddNode("replace"));
                     ListChildren("Replacements");
                     break;
@@ -460,23 +464,24 @@ namespace StaffMap
             return box;
         }
 
+        private void Setting(string label, XmlElement entry)
+        {
+            Input(label, entry.GetAttribute("value"), value =>
+            {
+                entry.SetAttribute("value", value);
+                Changed();
+            });
+        }
+
         private void ImportOptions()
         {
             oHelp.Text = "Choose which groups appear in Import From AD and which members appear as " +
                 "container managers. These settings do not change reporting relationships.";
             Heading("Group Discovery");
-            Input("Account Prefix", settings.Prefix.GetAttribute("value"), value =>
-            {
-                settings.Prefix.SetAttribute("value", value);
-                Changed();
-            });
+            Setting("Account Prefix", settings.Prefix);
             Hint("Use a literal prefix such as Org. Leave it blank to list all groups with members in the forest.");
             Heading("Container Managers");
-            Input("Title Keywords", settings.Keywords.GetAttribute("value"), value =>
-            {
-                settings.Keywords.SetAttribute("value", value);
-                Changed();
-            });
+            Setting("Title Keywords", settings.Keywords);
             Hint("Separate phrases with semicolons. A match anywhere in a job title counts, ignoring case. " +
                 "Leave this blank to match nobody.");
             var account = Input("Group Account", "Org.Engineering", container: oSamples);

@@ -18,6 +18,8 @@ namespace StaffMap
         internal XmlElement Root => document.DocumentElement;
         internal XmlElement Prefix { get; }
         internal XmlElement Keywords { get; }
+        internal XmlElement ManagerLabel { get; }
+        internal XmlElement ManagersLabel { get; }
         internal XmlElement Checking { get; private set; }
 
         internal DirectoryConfiguration(string fileName)
@@ -69,6 +71,8 @@ namespace StaffMap
             if (Root["appSettings"] == null) Root.AppendChild(document.CreateElement("appSettings"));
             Prefix = Setting("OrganizationGroupPrefix");
             Keywords = Setting("ManagerTitleKeywords");
+            ManagerLabel = Setting("ManagerLabel");
+            ManagersLabel = Setting("ManagersLabel");
 
             XmlElement Setting(string key)
             {
