@@ -97,6 +97,7 @@ namespace StaffMap
             oPresence = new OfficePresence(Dispatcher);
             this.tryShowContactCard = tryShowContactCard ?? oPresence.TryShowContactCard;
             InitializeComponent();
+            InitializeLayoutButtons();
             oFontSelection.ItemsSource = Fonts.SystemFontFamilies.OrderBy(font => font.Source,
                 StringComparer.CurrentCultureIgnoreCase).ToArray();
             oFontSelection.SelectedValue = "Segoe UI";

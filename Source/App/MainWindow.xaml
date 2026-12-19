@@ -213,51 +213,48 @@
                             </Style.Triggers>
                         </Style>
                     </RibbonGroup.Resources>
-                    <RibbonToggleButton x:Name="oLayoutTreeVertical" Label="Tree" ToolTipTitle="Vertical Tree"
-                                        Tag="VerticalTree" IsChecked="True"
-                                        LargeImageSource="{StaticResource TreeIcon}"
-                                        Checked="Layout_Selected" Unchecked="Layout_Selected"/>
-                    <RibbonToggleButton x:Name="oLayoutColumns" Label="Rosters" Tag="DepartmentColumns"
+                    <RibbonToggleButton x:Name="oLayoutTreeVertical" Label="Tree" Tag="VerticalTree" KeyTip="T"
+                                        ToolTipTitle="Vertical Tree" LargeImageSource="{StaticResource TreeIcon}"
+                                        IsChecked="True"/>
+                    <RibbonToggleButton x:Name="oLayoutColumns" Label="Rosters" Tag="DepartmentColumns" KeyTip="R"
                                         ToolTipTitle="Team Rosters" LargeImageSource="{local:FontGlyph &#xE8A9;}"
-                                        ToolTipDescription="Stack teams by department with two columns of employees."
-                                        Checked="Layout_Selected" Unchecked="Layout_Selected"/>
-                    <RibbonToggleButton x:Name="oLayoutOverview" Label="Overview" Tag="TeamOverview"
-                                        ToolTipTitle="Team Overview" LargeImageSource="{local:FontGlyph &#xE902;}"
+                                        ToolTipDescription="Stack teams by department with two columns of employees."/>
+                    <RibbonToggleButton x:Name="oLayoutOverview" Label="Overview" Tag="TeamOverview" KeyTip="O"
+                                        ToolTipTitle="Team Overview"
                                         ToolTipDescription="Use the magnifying glass or a team count to see employees."
-                                        Checked="Layout_Selected" Unchecked="Layout_Selected"/>
-                    <RibbonCheckBox x:Name="oAutoLayout" Label="Auto" Tag="Automatic" IsChecked="True"
+                                        LargeImageSource="{local:FontGlyph &#xE902;}"/>
+                    <RibbonCheckBox x:Name="oAutoLayout" Label="Auto" Tag="Automatic" KeyTip="A" IsChecked="True"
                                     Checked="Layout_Selected" ToolTipTitle="Automatic Layout"
                                     ToolTipDescription="Choose Tree, Rosters or Overview when opening a chart."/>
-                    <RibbonToggleButton x:Name="oLayoutVerticalCondensed" Label="Vertical"
-                                        Tag="VerticalCondensed"
-                                        ToolTipTitle="Compact Vertical"
-                                        SmallImageSource="{local:FontGlyph &#xE8FD;}"
-                                        Checked="Layout_Selected" Unchecked="Layout_Selected"/>
-                    <RibbonToggleButton x:Name="oLayoutHorizontalCondensed" Label="Horizontal"
-                                        Tag="HorizontalCondensed"
-                                        ToolTipTitle="Compact Horizontal"
-                                        SmallImageSource="{local:FontGlyph &#xF0E2;}"
-                                        Checked="Layout_Selected" Unchecked="Layout_Selected"/>
-                    <RibbonMenuButton x:Name="oMoreLayouts" Label="More Views"
-                                      SmallImageSource="{local:FontGlyph &#xE712;}"
-                                      ToolTipTitle="More Organization Views" KeyTip="V">
-                        <RibbonMenuButton.Resources>
-                            <Style TargetType="RibbonMenuItem">
-                                <Setter Property="IsCheckable" Value="True"/>
-                                <EventSetter Event="Click" Handler="Layout_Selected"/>
-                            </Style>
-                        </RibbonMenuButton.Resources>
-                        <RibbonMenuItem Header="Person Focus" Tag="PersonFocus"/>
-                        <RibbonMenuItem Header="Expandable Outline" Tag="Outline"/>
-                        <RibbonMenuItem Header="Left-to-Right Tree" Tag="HorizontalTree"/>
-                        <RibbonMenuItem Header="Tree With Paired Leaves" Tag="PairedLeafTree"
-                                        ToolTip="Place leaf containers in two equal-width columns."/>
-                        <RibbonMenuItem Header="Treemap" Tag="Treemap"/>
-                        <RibbonMenuItem Header="Matrix / Heatmap" Tag="Matrix"/>
-                        <RibbonMenuItem Header="Relationship Network" Tag="RelationshipNetwork"/>
-                        <RibbonMenuItem Header="Radial Tree" Tag="RadialTree"/>
-                        <RibbonMenuItem Header="Sunburst" Tag="Sunburst"/>
-                    </RibbonMenuButton>
+                    <RibbonToggleButton x:Name="oLayoutVerticalCondensed" Label="Vertical" KeyTip="V"
+                                        Tag="VerticalCondensed" ToolTipTitle="Compact Vertical"
+                                        SmallImageSource="{local:FontGlyph &#xE8FD;}"/>
+                    <RibbonToggleButton x:Name="oLayoutHorizontalCondensed" Label="Horizontal" KeyTip="H"
+                                        Tag="HorizontalCondensed" ToolTipTitle="Compact Horizontal"
+                                        SmallImageSource="{local:FontGlyph &#xF0E2;}"/>
+                    <RibbonToggleButton x:Name="oLayoutHorizontalTree" Label="Left to Right" KeyTip="L"
+                                        Tag="HorizontalTree" ToolTipTitle="Left-to-Right Tree"
+                                        SmallImageSource="{local:FontGlyph &#xE72A;}"/>
+                    <RibbonToggleButton x:Name="oLayoutPairedLeafTree" Label="Paired Leaves" KeyTip="P"
+                                        Tag="PairedLeafTree" ToolTipTitle="Tree With Paired Leaves"
+                                        SmallImageSource="{local:FontGlyph &#xECA5;}"
+                                        ToolTipDescription="Place leaf containers in two equal-width columns."/>
+                    <RibbonToggleButton x:Name="oLayoutRadialTree" Label="Radial Tree" Tag="RadialTree" KeyTip="D"
+                                        ToolTipTitle="Radial Tree" SmallImageSource="{local:FontGlyph &#xF22C;}"/>
+                    <RibbonToggleButton x:Name="oLayoutPersonFocus" Label="Person Focus" Tag="PersonFocus" KeyTip="F"
+                                        ToolTipTitle="Person Focus" SmallImageSource="{local:FontGlyph &#xE8B8;}"/>
+                    <RibbonToggleButton x:Name="oLayoutRelationshipNetwork" Label="Network" KeyTip="N"
+                                        Tag="RelationshipNetwork" ToolTipTitle="Relationship Network"
+                                        SmallImageSource="{local:FontGlyph &#xEC26;}"/>
+                    <RibbonToggleButton x:Name="oLayoutOutline" Label="Outline" KeyTip="U"
+                                        Tag="Outline" ToolTipTitle="Expandable Outline"
+                                        SmallImageSource="{local:FontGlyph &#xF168;}"/>
+                    <RibbonToggleButton x:Name="oLayoutTreemap" Label="Treemap" Tag="Treemap" KeyTip="E"
+                                        ToolTipTitle="Treemap" SmallImageSource="{local:FontGlyph &#xF246;}"/>
+                    <RibbonToggleButton x:Name="oLayoutMatrix" Label="Matrix" Tag="Matrix" KeyTip="M"
+                                        ToolTipTitle="Matrix / Heatmap" SmallImageSource="{local:FontGlyph &#xE80A;}"/>
+                    <RibbonToggleButton x:Name="oLayoutSunburst" Label="Sunburst" Tag="Sunburst" KeyTip="S"
+                                        ToolTipTitle="Sunburst" SmallImageSource="{local:FontGlyph &#xEB05;}"/>
                 </RibbonGroup>
                 <RibbonGroup Header="Organizations" LargeImageSource="{StaticResource TreeIcon}">
                     <RibbonGroup.Resources>

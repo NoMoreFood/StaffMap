@@ -51,15 +51,10 @@ internal static partial class StaffMapChecks
                 "Container drag validation loses the subtree or reuses a different manager's result.");
             var canvas = (Canvas)window.FindName("oCanvas");
             var content = (FrameworkElement)window.Content;
-            foreach (string layout in StandardLayouts.Concat(new[] { "HorizontalTree", "PairedLeafTree" }))
+            foreach (string layout in StandardLayouts.Concat(new[]
+                { "oLayoutHorizontalTree", "oLayoutPairedLeafTree" }))
             {
-                if (window.FindName(layout) is RibbonToggleButton toggle) toggle.IsChecked = true;
-                else
-                {
-                    var item = ((RibbonMenuButton)window.FindName("oMoreLayouts")).Items.OfType<RibbonMenuItem>()
-                        .Single(view => (string)view.Tag == layout);
-                    item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, item));
-                }
+                ((RibbonToggleButton)window.FindName(layout)).IsChecked = true;
                 Click(window, "oExpandAll");
                 Layout(content, 1180, 780);
                 var sourceCard = Descendants<OrgLevelControl>(canvas).Single(item =>

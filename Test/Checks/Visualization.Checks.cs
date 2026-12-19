@@ -69,20 +69,16 @@ internal static partial class StaffMapChecks
             ((ComboBox)window.FindName("oThemeSelection")).SelectedValue = "Light";
             var content = (FrameworkElement)window.Content;
             var canvas = (Canvas)window.FindName("oCanvas");
-            var menu = (RibbonMenuButton)window.FindName("oMoreLayouts");
+            var layouts = LayoutButtons(window);
             var picker = (ComboBox)window.FindName("oFocusPerson");
             var styles = new[] { "PersonFocus", "Outline", "HorizontalTree", "PairedLeafTree", "Treemap", "Matrix",
                 "RelationshipNetwork", "RadialTree", "Sunburst" };
+            string ActiveLayout() => layouts.Single(pair => pair.Value.IsChecked == true).Key;
             void Select(string style)
             {
-                var item = menu.Items.OfType<RibbonMenuItem>().Single(entry => (string)entry.Tag == style);
-                item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, item));
+                layouts[style].IsChecked = true;
                 Layout(content, window.Width, window.Height);
-                Require(item.IsChecked && menu.Items.OfType<RibbonMenuItem>().Count(entry => entry.IsChecked) == 1 &&
-                    !((RibbonToggleButton)window.FindName("oLayoutTreeVertical")).IsChecked.Value &&
-                    !((RibbonToggleButton)window.FindName("oLayoutVerticalCondensed")).IsChecked.Value &&
-                    !((RibbonToggleButton)window.FindName("oLayoutHorizontalCondensed")).IsChecked.Value,
-                    "Choosing " + style + " leaves conflicting layout selections.");
+                Require(ActiveLayout() == style, "Choosing " + style + " leaves conflicting layout selections.");
             }
 
             // Exercise every view through the ribbon, including saved views, preferences, printing, and image export.
@@ -153,15 +149,11 @@ internal static partial class StaffMapChecks
                     style + " loses its layout or selected person on save.");
                 var preferences = new StaffMap.Properties.Settings();
                 window.CapturePreferences(preferences);
-                ((RibbonToggleButton)window.FindName("oLayoutVerticalCondensed")).IsChecked = true;
-                Require(!menu.Items.OfType<RibbonMenuItem>().Any(item => item.IsChecked),
-                    "Returning to a compact layout leaves a new view selected.");
+                Select("VerticalCondensed");
                 window.ApplyPreferences(preferences);
-                Require(menu.Items.OfType<RibbonMenuItem>().Single(item => item.IsChecked).Tag.ToString() == style,
-                    style + " does not survive restoring application preferences.");
+                Require(ActiveLayout() == style, style + " does not survive restoring application preferences.");
                 window.ApplyView(saved);
-                Require(menu.Items.OfType<RibbonMenuItem>().Single(item => item.IsChecked).Tag.ToString() == style,
-                    style + " cannot be restored from a saved view.");
+                Require(ActiveLayout() == style, style + " cannot be restored from a saved view.");
             }
             titles.IsChecked = false;
             var reopened = RoundTrip(window.Document);
@@ -248,7 +240,7 @@ internal static partial class StaffMapChecks
                 ((TextBox)window.FindName("oSearch")).Text = "Casey";
                 Click(window, "oSearchNext");
                 Require(((UserStruct)picker.SelectedItem).PositionId == caseyPosition.Id &&
-                    menu.Items.OfType<RibbonMenuItem>().Single(item => item.IsChecked).Tag.ToString() == "PersonFocus",
+                    ActiveLayout() == "PersonFocus",
                     style + " cannot reveal a person found by search.");
                 ((TextBox)window.FindName("oSearch")).Clear();
             }
@@ -297,7 +289,7 @@ internal static partial class StaffMapChecks
             var cell = Descendants<Button>(canvas).First(button =>
                 AutomationProperties.GetName(button).Contains("Company A, Seattle:"));
             cell.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, cell));
-            Require(menu.Items.OfType<RibbonMenuItem>().Single(item => item.IsChecked).Tag.ToString() == "Outline" &&
+            Require(ActiveLayout() == "Outline" &&
                 ((KeyValuePair<string, string>)((ComboBox)window.FindName("oFilterSite")).SelectedItem)
                     .Key == "Seattle",
                 "A matrix cell does not open the corresponding people and site in the outline.");

@@ -42,6 +42,35 @@ namespace StaffMap
             return teams >= columnTeams ? OrgLayoutStyle.DepartmentColumns : OrgLayoutStyle.VerticalTree;
         }
 
+        private void InitializeLayoutButtons()
+        {
+            // Use the same layout commands and glyphs at every ribbon size.
+            var items = oLayoutStyleGroup.Items;
+            var full = new RibbonGroupSizeDefinition();
+            foreach (Control item in items)
+            {
+                full.ControlSizeDefinitions.Add(RibbonControlService.GetDefaultControlSizeDefinition(item));
+                if (!(item is RibbonToggleButton button)) continue;
+                if (button.SmallImageSource == null) button.SmallImageSource = button.LargeImageSource;
+                button.Checked += Layout_Selected;
+                button.Unchecked += Layout_Selected;
+            }
+
+            // Stack the large buttons, then hide one column of labels at a time. Keep Auto labeled.
+            var sizes = new RibbonGroupSizeDefinitionBaseCollection { full };
+            var small = new RibbonControlSizeDefinition { ImageSize = RibbonImageSize.Small, IsLabelVisible = true };
+            var icon = new RibbonControlSizeDefinition { ImageSize = RibbonImageSize.Small, IsLabelVisible = false };
+            for (int labels = items.Count; labels >= 0; labels -= 3)
+            {
+                var compact = new RibbonGroupSizeDefinition();
+                for (int index = 0; index < items.Count; index++)
+                    compact.ControlSizeDefinitions.Add(items[index] == oAutoLayout ?
+                        full.ControlSizeDefinitions[index] : index < labels ? small : icon);
+                sizes.Add(compact);
+            }
+            oLayoutStyleGroup.GroupSizeDefinitions = sizes;
+        }
+
         private void SelectLayout(string name)
         {
             if (name == AutomaticLayout)
@@ -55,15 +84,13 @@ namespace StaffMap
                 SelectedLayout = (OrgLayoutStyle)Enum.Parse(typeof(OrgLayoutStyle), name);
             }
 
-            // Keep the ribbon and overflow menu in sync without triggering a second layout change.
+            // Keep exactly one layout selected without triggering a second layout change.
             bool previous = bHandlingLayoutToggle;
             bHandlingLayoutToggle = true;
             try
             {
                 foreach (var button in oLayoutStyleGroup.Items.OfType<RibbonToggleButton>())
                     button.IsChecked = (string)button.Tag == name;
-                foreach (var item in oMoreLayouts.Items.OfType<RibbonMenuItem>())
-                    item.IsChecked = (string)item.Tag == name;
             }
             finally { bHandlingLayoutToggle = previous; }
         }
@@ -192,8 +219,8 @@ namespace StaffMap
             var panel = new StackPanel();
             oCanvas.Children.Add(panel);
             string layoutName = style.ToString();
-            string title = oMoreLayouts.Items.OfType<RibbonMenuItem>()
-                .Single(item => (string)item.Tag == layoutName).Header.ToString();
+            string title = oLayoutStyleGroup.Items.OfType<RibbonToggleButton>()
+                .Single(button => (string)button.Tag == layoutName).ToolTipTitle;
             panel.Children.Add(VisualizationText(title + " — " + oActiveOrgLevel.Caption, true));
             if (IsPersonView(style))
             {

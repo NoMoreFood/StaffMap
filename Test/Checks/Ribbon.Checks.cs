@@ -30,6 +30,25 @@ internal static partial class StaffMapChecks
             var home = (RibbonTab)ribbon.Items[0];
             overview.IsChecked = true;
 
+            // Every chart layout must be selectable directly, even when the ribbon only has room for icons.
+            void CheckLayoutButtons(bool expectLabels)
+            {
+                foreach (string name in Enum.GetNames(typeof(OrgLayoutStyle)))
+                {
+                    var button = layouts[name];
+                    var center = button.TranslatePoint(new Point(button.ActualWidth / 2, button.ActualHeight / 2),
+                        ribbon);
+                    var hit = ribbon.InputHitTest(center) as Visual;
+                    Require(button.IsVisible && button.IsEnabled && hit != null &&
+                        (hit == button || button.IsAncestorOf(hit)) &&
+                        Descendants<Image>(button).Any(image => image.IsVisible && image.Source != null) &&
+                        !string.IsNullOrWhiteSpace(button.ToolTipTitle), name + " is unavailable on the ribbon.");
+                    if (expectLabels)
+                        Require(Descendants<TextBlock>(button).Any(text => text.IsVisible && text.Text == button.Label),
+                            name + " lost its label at the default window width.");
+                }
+            }
+
             // Theme changes must repaint the native glyph and retain its real toggle behavior.
             foreach (string mode in new[] { "Light", "Dark", "Light" })
             {
@@ -39,6 +58,7 @@ internal static partial class StaffMapChecks
                 theme.SelectedValue = mode;
                 window.UpdateLayout();
                 CheckRibbonCaptions(home);
+                CheckLayoutButtons(true);
 
                 // A selected layout should have one themed outline and room on both sides of its caption.
                 var borders = Descendants<Border>(overview).ToList();
@@ -170,6 +190,7 @@ internal static partial class StaffMapChecks
                     }
                     window.Width = 760;
                     window.UpdateLayout();
+                    if (tab == home) CheckLayoutButtons(false);
                     foreach (RibbonGroup group in tab.Items)
                     {
                         if (!group.IsVisible || !group.IsCollapsed) continue;
@@ -191,6 +212,7 @@ internal static partial class StaffMapChecks
                     window.Width = 1180;
                     window.UpdateLayout();
                     CheckRibbonCaptions(tab);
+                    if (tab == home) CheckLayoutButtons(fontSize == 13);
                     Render(ribbon, System.IO.Path.Combine(output,
                         "Ribbon-" + tab.Header + "-Restored-" + fontSize + ".png"), 192);
                 }

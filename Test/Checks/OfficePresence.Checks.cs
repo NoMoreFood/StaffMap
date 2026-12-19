@@ -736,9 +736,7 @@ internal static partial class StaffMapChecks
             Require(!details.IsOpen, "Clicking elsewhere left the previous person's card open.");
 
             // Outline names open the same card and retain a separate action for Person Focus.
-            var layouts = (RibbonMenuButton)window.FindName("oMoreLayouts");
-            var outline = layouts.Items.OfType<RibbonMenuItem>().Single(item => (string)item.Tag == "Outline");
-            outline.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, outline));
+            ((RibbonToggleButton)window.FindName("oLayoutOutline")).IsChecked = true;
             Click(window, "oExpandAll");
             window.UpdateLayout();
             var button = Descendants<Button>(canvas).First(item => (item.Tag as UserStruct)?.PositionId ==

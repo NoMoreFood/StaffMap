@@ -537,20 +537,13 @@ internal static partial class StaffMapChecks
                 }
             }
         }
-        var treeButton = (RibbonToggleButton)window.FindName("oLayoutTreeVertical");
         var spacing = (ComboBox)window.FindName("oTreeSpacing");
         var spacingRow = (FrameworkElement)window.FindName("oTreeSpacingRow");
         Require((int)spacing.SelectedItem == 8 && spacingRow.Visibility == Visibility.Collapsed,
             "Compact layouts offer an inapplicable tree spacing setting or use the wrong default.");
         foreach (bool horizontal in new[] { true, false })
         {
-            if (horizontal)
-            {
-                var item = ((RibbonMenuButton)window.FindName("oMoreLayouts")).Items.OfType<RibbonMenuItem>()
-                    .Single(view => (string)view.Tag == "HorizontalTree");
-                item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, item));
-            }
-            else treeButton.IsChecked = true;
+            buttons[horizontal ? "HorizontalTree" : "VerticalTree"].IsChecked = true;
             foreach (int gap in new[] { 4, 40, 8 })
             {
                 spacing.SelectedItem = gap;

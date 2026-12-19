@@ -214,19 +214,12 @@ internal static partial class StaffMapChecks
                 scroll.ScrollToVerticalOffset(scroll.VerticalOffset + delta.Y);
                 scroll.UpdateLayout();
             }
+            var layouts = LayoutButtons(window);
             foreach (var style in new[] { "PersonFocus", "RelationshipNetwork", "HorizontalTree", "VerticalCondensed",
                 "HorizontalCondensed", "VerticalTree" })
             {
                 location.IsChecked = true;
-                var toggle = ((RibbonGroup)window.FindName("oLayoutStyleGroup")).Items.OfType<RibbonToggleButton>()
-                    .FirstOrDefault(item => (string)item.Tag == style);
-                if (toggle != null) toggle.IsChecked = true;
-                else
-                {
-                    var menu = ((RibbonMenuButton)window.FindName("oMoreLayouts")).Items.OfType<RibbonMenuItem>()
-                        .Single(item => (string)item.Tag == style);
-                    menu.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, menu));
-                }
+                layouts[style].IsChecked = true;
                 bool people = style == "PersonFocus" || style == "RelationshipNetwork";
                 FrameworkElement Card() => people ? (FrameworkElement)Descendants<Border>(canvas)
                     .Single(card => card.Tag is UserStruct user && user.DisplayName == "Alex") :

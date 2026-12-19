@@ -223,11 +223,10 @@ internal static partial class StaffMapChecks
             Require(user.PresenceText == "HQ away (12 min)", "The activity label bypasses the display rules.");
             DrainPresenceEvents();
             Render(Descendants<OrgLevelControl>(canvas).Single(), Path.Combine(output, "DisplayText.png"), 144);
-            var layouts = (RibbonMenuButton)window.FindName("oMoreLayouts");
+            var layouts = LayoutButtons(window);
             foreach (string mode in new[] { "Outline", "PersonFocus" })
             {
-                var layout = layouts.Items.OfType<RibbonMenuItem>().Single(item => (string)item.Tag == mode);
-                layout.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, layout));
+                layouts[mode].IsChecked = true;
                 foreach (bool show in new[] { false, true })
                 {
                     ((RibbonCheckBox)window.FindName("oShowTitle")).IsChecked = show;
