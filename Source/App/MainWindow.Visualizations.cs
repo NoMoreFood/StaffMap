@@ -347,24 +347,149 @@ namespace StaffMap
             foreach (var card in cards.Values) canvas.Children.Add(card);
             canvas.UpdateLayout();
             canvas.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            double width = cards.Values.Max(card => card.DesiredSize.Width);
-            double height = cards.Values.Max(card => card.DesiredSize.Height);
-            double diagonal = Math.Sqrt(width * width + height * height) + 32;
-            double radius = Math.Max(diagonal, neighbors.Length * diagonal / 5);
+
+            // Keep primary relationships vertical. Reserve a clear lane beside each stack of dotted-line cards.
+            const double gap = 40, inset = 14;
             var bounds = Rect.Empty;
-            void PlaceCard(Border card, double x, double y)
+            var ports = new Dictionary<UserStruct, (Point Edge, double Lane)>();
+            Rect Place(UserStruct user, double x, double y)
             {
-                var origin = new Point(x - card.DesiredSize.Width / 2, y - card.DesiredSize.Height / 2);
-                Canvas.SetLeft(card, origin.X);
-                Canvas.SetTop(card, origin.Y);
-                bounds.Union(new Rect(origin, card.DesiredSize));
+                var card = cards[user];
+                var box = new Rect(new Point(x, y), card.DesiredSize);
+                Canvas.SetLeft(card, x);
+                Canvas.SetTop(card, y);
+                bounds.Union(box);
+                return box;
             }
-            for (int index = 0; index < neighbors.Length; index++)
+            Size size = cards[selected].DesiredSize;
+            var focus = Place(selected, -size.Width / 2, -size.Height / 2);
+            var managerBox = Rect.Empty;
+            if (selected.Manager != null && cards.TryGetValue(selected.Manager, out var managerCard))
             {
-                double angle = index * Math.PI * 2 / neighbors.Length - Math.PI / 2;
-                PlaceCard(cards[neighbors[index]], radius * Math.Cos(angle), radius * Math.Sin(angle));
+                Size above = managerCard.DesiredSize;
+                managerBox = Place(selected.Manager, -above.Width / 2, focus.Top - gap - above.Height);
             }
-            PlaceCard(cards[selected], 0, 0);
+            double lane = bounds.Width / 2 + gap / 2;
+            if (!managerBox.IsEmpty)
+                ports[selected.Manager] = (new Point(managerBox.Right, managerBox.Top + managerBox.Height / 2), lane);
+
+            void PlaceSide(UserStruct[] people, bool left)
+            {
+                double y = -(people.Sum(user => cards[user].DesiredSize.Height) + (people.Length - 1) * inset) / 2;
+                double edge = (left ? -1 : 1) * (lane + gap / 2);
+                foreach (var user in people)
+                {
+                    var box = Place(user, left ? edge - cards[user].DesiredSize.Width : edge, y);
+                    ports[user] = (new Point(edge, y + box.Height / 2), left ? -lane : lane);
+                    y = box.Bottom + inset;
+                }
+            }
+            if (secondary)
+            {
+                PlaceSide(neighbors.Where(user => selected.SecondaryManagers.Contains(user)).ToArray(), true);
+                PlaceSide(neighbors.Where(user => user.SecondaryManagers.Contains(selected)).ToArray(), false);
+            }
+
+            // Balance larger teams across columns, using each column's own widest card.
+            double junction = bounds.Bottom + gap / 2;
+            var reports = neighbors.Where(user => user.Manager == selected).ToArray();
+            if (reports.Length > 0)
+            {
+                double aspect = oScrollViewer.ViewportHeight > 0 && oScrollViewer.ViewportWidth > 0 ?
+                    oScrollViewer.ViewportWidth / oScrollViewer.ViewportHeight : 2;
+                double width = reports.Average(user => cards[user].DesiredSize.Width) + gap;
+                double height = reports.Average(user => cards[user].DesiredSize.Height) + inset;
+                double best = double.PositiveInfinity;
+                int rows = 1;
+                for (int count = 1; count <= reports.Length; count++)
+                {
+                    // Estimate the fit including the manager, title and legend above the reports.
+                    double required = bounds.Height + gap + 6 * FontSize + count * height - inset;
+                    if (required >= best) break;
+                    double span = Math.Ceiling((double)reports.Length / count) * width - gap;
+                    double extent = Math.Max(required, Math.Max(bounds.Width, span) / aspect);
+                    if (extent >= best) continue;
+                    rows = count;
+                    best = extent;
+                }
+                int columns = (reports.Length + rows - 1) / rows;
+                var widths = new double[columns];
+                for (int i = 0; i < reports.Length; i++)
+                    widths[i % columns] = Math.Max(widths[i % columns], cards[reports[i]].DesiredSize.Width);
+                double left = -(widths.Sum() + (columns - 1) * gap) / 2;
+                double x = left, y = junction + gap / 2;
+                for (int i = 0; i < reports.Length; i++)
+                {
+                    var user = reports[i];
+                    var box = Place(user, x, y);
+                    double center = x + box.Width / 2;
+                    ports[user] = rows == 1 ? (new Point(center, y), center) :
+                        (new Point(x, y + box.Height / 2), x - gap / 2);
+                    x += widths[i % columns] + gap;
+                    if ((i + 1) % columns != 0) continue;
+                    x = left;
+                    y = bounds.Bottom + inset;
+                }
+            }
+
+            PointCollection Route(UserStruct report, UserStruct manager)
+            {
+                var points = new PointCollection();
+                void Add(double x, double y)
+                {
+                    var point = new Point(x, y);
+                    if (points.Count == 0 || points[points.Count - 1] != point) points.Add(point);
+                    bounds.Union(point);
+                }
+                if (report == selected && manager == selected.Manager)
+                {
+                    Add(0, focus.Top);
+                    Add(0, managerBox.Bottom);
+                    return points;
+                }
+
+                // Offset links between neighbors so they cannot cover the selected person's dashed connections.
+                bool crossLink = report != selected && manager != selected;
+                (Point Edge, double Lane) Port(UserStruct user, UserStruct other)
+                {
+                    if (crossLink)
+                    {
+                        var (edge, track) = ports[user];
+                        if (edge.X == track) return (new Point(edge.X + 8, edge.Y), track + 8);
+                        return (new Point(edge.X, edge.Y - 8), track + (track < 0 ? -8 : 8));
+                    }
+                    if (user != selected) return ports[user];
+                    if (other.Manager == selected) return (new Point(0, focus.Bottom), 0);
+                    double side = ports[other].Lane;
+                    return (new Point(side < 0 ? focus.Left : focus.Right, 0), side);
+                }
+                var from = Port(report, manager);
+                var to = Port(manager, report);
+                Add(from.Edge.X, from.Edge.Y);
+                Add(from.Lane, from.Edge.Y);
+                if (from.Lane != to.Lane)
+                {
+                    double y = crossLink ? junction + 8 : junction;
+                    Add(from.Lane, y);
+                    Add(to.Lane, y);
+                }
+                Add(to.Lane, to.Edge.Y);
+                Add(to.Edge.X, to.Edge.Y);
+                return points;
+            }
+
+            // Include links among neighbors in the bounds, including those routed outside the cards.
+            var links = new List<(PointCollection Points, bool Dotted)>();
+            foreach (var user in cards.Keys)
+            {
+                if (user.Manager != null && cards.ContainsKey(user.Manager))
+                    links.Add((Route(user, user.Manager), false));
+                if (!secondary) continue;
+                foreach (var manager in user.SecondaryManagers)
+                    if (cards.ContainsKey(manager)) links.Add((Route(user, manager), true));
+            }
+
+            // Translate cards and connector endpoints into the same tightly cropped canvas.
             bounds.Inflate(8, 8);
             canvas.Width = bounds.Width;
             canvas.Height = bounds.Height;
@@ -375,40 +500,24 @@ namespace StaffMap
                 Canvas.SetLeft(card, Canvas.GetLeft(card) - bounds.Left);
                 Canvas.SetTop(card, Canvas.GetTop(card) - bounds.Top);
             }
-
-            // Trim each link to the two card edges before drawing the arrowhead.
-            Point Center(Border card) => new Point(Canvas.GetLeft(card) + card.DesiredSize.Width / 2,
-                Canvas.GetTop(card) + card.DesiredSize.Height / 2);
-
-            // Draw directed links only among the selected person's immediate reporting neighborhood.
-            foreach (var pair in cards)
+            var offset = new Vector(bounds.Left, bounds.Top);
+            var tips = new HashSet<Point>();
+            foreach (var (points, dotted) in links)
             {
-                var primary = pair.Key.Manager;
-                IEnumerable<UserStruct> managers = primary == null ? Array.Empty<UserStruct>() : new[] { primary };
-                if (secondary && pair.Key.SecondaryManagers.Length > 0)
-                    managers = managers.Concat(pair.Key.SecondaryManagers).Distinct();
-                foreach (var manager in managers)
+                for (int i = 0; i < points.Count; i++) points[i] -= offset;
+                var line = new Polyline
                 {
-                    if (!cards.TryGetValue(manager, out var target)) continue;
-                    var source = pair.Value;
-                    Point start = Center(source), end = Center(target);
-                    Vector direction = end - start;
-                    if (direction.Length == 0) continue;
-                    start += OrgLevelConstruction.EdgeOffset(source.DesiredSize, direction);
-                    end -= OrgLevelConstruction.EdgeOffset(target.DesiredSize, direction);
-                    bool dotted = manager != primary;
-                    var line = new Polyline
-                    {
-                        Points = new PointCollection { start, end },
-                        StrokeThickness = 1.5, IsHitTestVisible = false,
-                        Tag = dotted ? "DottedReportingLine" : "PrimaryReportingLine"
-                    };
-                    if (dotted) line.StrokeDashArray = new DoubleCollection { 4, 3 };
-                    line.SetResourceReference(Shape.StrokeProperty, "ChartSecondaryTextBrush");
-                    Panel.SetZIndex(line, -1);
-                    canvas.Children.Add(line);
-                    OrgLevelConstruction.AddArrowhead(canvas, end, -direction, 9, "ChartSecondaryTextBrush");
-                }
+                    Points = points, StrokeThickness = 1.5, IsHitTestVisible = false,
+                    Tag = dotted ? "DottedReportingLine" : "PrimaryReportingLine"
+                };
+                if (dotted) line.StrokeDashArray = new DoubleCollection { 4, 3 };
+                string stroke = dotted ? "ChartAccentBrush" : "ChartSecondaryTextBrush";
+                line.SetResourceReference(Shape.StrokeProperty, stroke);
+                Panel.SetZIndex(line, dotted ? -1 : -2);
+                canvas.Children.Add(line);
+                Point end = points[points.Count - 1];
+                if (tips.Add(end))
+                    OrgLevelConstruction.AddArrowhead(canvas, end, points[points.Count - 2] - end, 9, stroke);
             }
         }
 

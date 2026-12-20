@@ -822,7 +822,7 @@ namespace StaffMap
         }
 
         // Intersect the center line with a rectangular card so the arrow ends at its edge.
-        internal static Vector EdgeOffset(Size size, Vector direction) => direction /
+        private static Vector EdgeOffset(Size size, Vector direction) => direction /
             Math.Max(Math.Abs(direction.X) / (size.Width / 2), Math.Abs(direction.Y) / (size.Height / 2));
 
         private static void DrawArrowhead(StreamGeometryContext context, Point tip, Vector towardReport, double length)

@@ -119,6 +119,16 @@ internal static partial class StaffMapChecks
                         style + " changes the department color.");
                 }
 
+                if (style == "RelationshipNetwork")
+                {
+                    var boxes = Descendants<Border>(canvas).Where(card => card.Tag is UserStruct)
+                        .ToDictionary(card => ((UserStruct)card.Tag).PositionId,
+                            card => new Rect(card.TranslatePoint(new Point(), canvas), card.RenderSize));
+                    var selected = boxes[caseyPosition.Id];
+                    Require(boxes[alicePosition].Bottom < selected.Top && boxes[blakePosition].Right < selected.Left &&
+                        boxes[blakePosition].Bottom > selected.Top && ((Slider)window.FindName("oSlider")).Value >= .9,
+                        "A long job title spreads the manager cards beyond a readable fit.");
+                }
                 if (style == "Outline")
                 {
                     var rows = Descendants<TreeViewItem>(canvas).Select(item => (Grid)item.Header).ToArray();
@@ -408,7 +418,8 @@ internal static partial class StaffMapChecks
                     var cards = Descendants<Border>(canvas).Where(card => card.Tag is UserStruct)
                         .Select(card => new Rect(card.TranslatePoint(new Point(), canvas), card.RenderSize)).ToArray();
                     foreach (var line in Descendants<Polyline>(canvas))
-                        foreach (var point in line.Points.Take(2).Select(value => line.TranslatePoint(value, canvas)))
+                        foreach (var point in new[] { line.Points.First(), line.Points.Last() }
+                            .Select(value => line.TranslatePoint(value, canvas)))
                             Require(cards.Any(card => Rect.Inflate(card, 2, 2).Contains(point) &&
                                 !Rect.Inflate(card, -2, -2).Contains(point)),
                                 "A reporting arrow at " + point + " misses its card with enlarged text: " +
@@ -449,6 +460,14 @@ internal static partial class StaffMapChecks
                     department.Members.Add(position.Id);
                 }
             }
+
+            // Include a team lead with a primary manager, direct reports and dotted links in both directions.
+            var lead = large.Positions[41];
+            lead.SecondaryManagerPositionIds.Add(large.Positions[80].Id);
+            lead.SecondaryManagerPositionIds.Add(large.Positions[120].Id);
+            large.Positions[42].ManagerPositionId = large.Positions[43].ManagerPositionId = lead.Id;
+            large.Positions[44].SecondaryManagerPositionIds.Add(lead.Id);
+            large.Positions[45].SecondaryManagerPositionIds.Add(lead.Id);
             window.Width = 1180;
             window.Height = 780;
             window.FontSize = 13;
@@ -465,6 +484,49 @@ internal static partial class StaffMapChecks
                     Require(Descendants<Button>(canvas).Count(button => button.Content is string) == 50,
                         "The sparse matrix builds controls for empty department/site combinations.");
                     CheckMatrixScrolling(window, canvas, directory);
+                }
+                if (style == "RelationshipNetwork")
+                {
+                    var manager = picker.Items.Cast<UserStruct>().First(user => user.Manager == null);
+                    picker.SelectedItem = manager;
+                    Layout(content, window.Width, window.Height);
+                    var cards = Descendants<Border>(canvas).Where(card => card.Tag is UserStruct)
+                        .ToDictionary(card => (UserStruct)card.Tag,
+                            card => new Rect(card.TranslatePoint(new Point(), canvas), card.RenderSize));
+                    var reports = cards.Where(pair => pair.Key != manager).Select(pair => pair.Value).ToArray();
+                    Require(reports.Length == 39 && reports.All(card => card.Top > cards[manager].Bottom) &&
+                        reports.Select(card => card.Top).Distinct().Count() > 1 &&
+                        reports.All(card => reports.Count(card.IntersectsWith) == 1),
+                        "A large team overlaps or spreads its direct reports across a single row.");
+                    var lines = Descendants<Polyline>(canvas).ToArray();
+                    Require(lines.Length == reports.Length, "Wrapping reports lost a primary reporting link.");
+                    foreach (var line in lines)
+                    {
+                        var points = line.Points.Select(point => line.TranslatePoint(point, canvas)).ToArray();
+                        var segments = points.Zip(points.Skip(1), (a, b) => new Rect(a, b)).ToArray();
+                        Require(Rect.Inflate(cards[manager], 2, 2).Contains(points.Last()) &&
+                            !cards.Values.Any(box => segments.Any(Rect.Inflate(box, -2, -2).IntersectsWith)),
+                            "A reporting link crosses a card or misses the manager.");
+                    }
+                    Render(content, System.IO.Path.Combine(directory, "Network-Large.png"), 144);
+
+                    picker.SelectedItem = picker.Items.Cast<UserStruct>().Single(user => user.PositionId == lead.Id);
+                    Layout(content, window.Width, window.Height);
+                    var mixed = Descendants<Border>(canvas).Where(card => card.Tag is UserStruct)
+                        .ToDictionary(card => ((UserStruct)card.Tag).PositionId,
+                            card => new Rect(card.TranslatePoint(new Point(), canvas), card.RenderSize));
+                    lines = Descendants<Polyline>(canvas).ToArray();
+                    Require(mixed.Count == 8 && lines.Length == 9 &&
+                        lines.Count(line => (string)line.Tag == "DottedReportingLine") == 4 &&
+                        mixed[large.Positions[80].Id].Right < mixed[lead.Id].Left &&
+                        mixed[large.Positions[44].Id].Left > mixed[lead.Id].Right,
+                        "Mixed reporting lost links between neighbors or misplaced a dotted-line relationship.");
+                    var solid = lines.Where(line => (string)line.Tag == "PrimaryReportingLine");
+                    var dashed = lines.Where(line => (string)line.Tag == "DottedReportingLine");
+                    Require(!solid.Select(line => line.Points[0])
+                        .Intersect(dashed.Select(line => line.Points[0])).Any(),
+                        "A solid connector covers the start of a dotted relationship.");
+                    Render(content, System.IO.Path.Combine(directory, "Network-Mixed.png"), 144);
                 }
                 if (style == "HorizontalTree" || style == "RadialTree" || style == "PairedLeafTree")
                 {
