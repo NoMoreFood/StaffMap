@@ -748,6 +748,7 @@ namespace StaffMap
         {
             while (element != null)
             {
+                if (element is MatrixHeaders headers) return headers.DepartmentAt(Mouse.GetPosition(headers)) != null;
                 if (element is ButtonBase || element is TreeViewItem || element is ComboBox ||
                     (element is OrgIndividual individual && individual.Focusable)) return true;
                 if (element is Grid header && header.Name == "oOrgGrid" &&

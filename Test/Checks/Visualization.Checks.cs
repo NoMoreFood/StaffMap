@@ -10,6 +10,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Ribbon;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
@@ -131,7 +132,19 @@ internal static partial class StaffMapChecks
                 if (style == "Matrix")
                 {
                     var site = Descendants<TextBlock>(canvas).Single(text => text.Text == campus);
-                    CheckSingleLine(site, (Grid)site.Parent);
+                    var matrix = (Grid)site.Parent;
+                    CheckSingleLine(site, matrix);
+                    var labels = matrix.Children.OfType<Button>().ToDictionary(button =>
+                        ((OrgLevelConstruction.OrgLevel)button.Tag).Description, button => (TextBlock)button.Content);
+                    double Start(string name) => labels[name].TranslatePoint(new Point(), matrix).X;
+                    Require(Start("Company A") < Start("Product Team") &&
+                        Start("Product Team") < Start("Shared Services") && Start("Company A") == Start("Company B"),
+                        "Matrix labels do not follow their hierarchy.");
+                    var totals = matrix.Children.OfType<TextBlock>().Where(text =>
+                        Grid.GetColumn(text) == matrix.ColumnDefinitions.Count - 1 && Grid.GetRow(text) > 0).ToArray();
+                    Require(totals.First().FontWeight == FontWeights.SemiBold &&
+                        totals.Single(text => text.Text == "2").FontWeight == FontWeights.Normal,
+                        "The matrix does not distinguish parent totals from leaf counts.");
                 }
                 if (style == "PairedLeafTree")
                     Require(((FrameworkElement)window.FindName("oTreeSpacingRow")).Visibility == Visibility.Visible &&
@@ -448,8 +461,11 @@ internal static partial class StaffMapChecks
                     style + " fails on a broad organization.");
                 Console.WriteLine("{0}, 1,000 people: {1} ms.", style, watch.ElapsedMilliseconds);
                 if (style == "Matrix")
+                {
                     Require(Descendants<Button>(canvas).Count(button => button.Content is string) == 50,
                         "The sparse matrix builds controls for empty department/site combinations.");
+                    CheckMatrixScrolling(window, canvas, directory);
+                }
                 if (style == "HorizontalTree" || style == "RadialTree" || style == "PairedLeafTree")
                 {
                     var cards = Descendants<OrgLevelControl>(canvas).ToArray();
@@ -479,6 +495,52 @@ internal static partial class StaffMapChecks
             SynchronizationContext.SetSynchronizationContext(previous);
             AppTheme.Apply("Light", false, false);
         }
+    }
+
+    private static void CheckMatrixScrolling(MainWindow window, Canvas canvas, string directory)
+    {
+        // Scroll both sets of headers out of view at reading size.
+        var viewer = (ScrollViewer)window.FindName("oScrollViewer");
+        var viewport = (ScrollContentPresenter)viewer.Template.FindName("PART_ScrollContentPresenter", viewer);
+        var title = Descendants<TextBlock>(canvas).Single(label => label.Text == "Container");
+        var matrix = (Grid)title.Parent;
+        ((Slider)window.FindName("oSlider")).Value = 1;
+        DrainPresenceEvents();
+        var start = matrix.TranslatePoint(new Point(), canvas);
+        viewer.ScrollToHorizontalOffset(start.X + 650);
+        viewer.ScrollToVerticalOffset(start.Y + 180);
+        DrainPresenceEvents();
+        var corner = viewport.TranslatePoint(new Point(), matrix);
+        var layer = System.Windows.Documents.AdornerLayer.GetAdornerLayer(matrix);
+        var headers = layer.GetAdorners(matrix)?.OfType<MainWindow.MatrixHeaders>().Single();
+        Require(corner.X > 500 && corner.Y > 150 && headers != null &&
+            viewport.InputHitTest(new Point(12, 12)) == headers &&
+            viewport.InputHitTest(new Point(350, 12)) == headers &&
+            viewport.InputHitTest(new Point(12, 125)) == headers,
+            "Scrolling the matrix loses the site headers, department column or their shared corner.");
+        var row = matrix.Children.OfType<Button>().First(button => Grid.GetRow(button) == 10);
+        Point center = row.TranslatePoint(new Point(12, row.ActualHeight / 2), matrix);
+        center.X += corner.X;
+        Require(headers.DepartmentAt(center) == row, "A pinned label would focus the wrong department.");
+        var content = (FrameworkElement)window.Content;
+        string path = System.IO.Path.Combine(directory, "Matrix-Scrolled.png");
+        Render(content, path, 144);
+        var background = ((SolidColorBrush)window.FindResource("ChartRootBrush")).Color;
+        using (var stream = File.OpenRead(path))
+        {
+            var image = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+            var pixel = viewport.TranslatePoint(new Point(8, 8), content);
+            Require(PublishingPixel(image, (int)(pixel.X * 1.5), (int)(pixel.Y * 1.5), background),
+                "The pinned matrix header is blank.");
+        }
+
+        // The on-screen copies must not cover the data in a full-chart export.
+        var bitmap = window.CreateChartBitmap();
+        var bounds = VisualTreeHelper.GetDescendantBounds(canvas);
+        var position = viewport.TranslatePoint(new Point(12, 12), canvas);
+        Require(!PublishingPixel(bitmap, (int)((position.X - bounds.Left) * bitmap.PixelWidth / bounds.Width),
+            (int)((position.Y - bounds.Top) * bitmap.PixelHeight / bounds.Height), background),
+            "The pinned corner covers a count in the exported matrix.");
     }
 
     private static void CheckPairedLeafTree(MainWindow window, string directory, Action select)

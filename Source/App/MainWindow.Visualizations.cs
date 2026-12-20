@@ -6,6 +6,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Ribbon;
 using System.Windows.Data;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
@@ -251,10 +252,13 @@ namespace StaffMap
             string metric = filterOccupancy == VacantPositions ? "vacancies" : "people";
             if (style == OrgLayoutStyle.Matrix)
             {
-                panel.Children.Add(VisualizationText("Unique " + metric +
-                    " per container and site. Shared memberships can appear in several rows. " +
-                    "Blank cells count as zero. Select a count to browse."));
+                var description = VisualizationText("Unique " + metric +
+                    " by site, including nested containers. Shared memberships can appear in several rows. " +
+                    "Blank cells count as zero. Select a count to browse.");
+                description.TextWrapping = TextWrapping.Wrap;
                 panel.Children.Add(RenderMatrix());
+                description.MaxWidth = Math.Max(480, GetChartBounds().Width);
+                panel.Children.Insert(0, description);
             }
             else
             {
@@ -555,12 +559,15 @@ namespace StaffMap
 
         private FrameworkElement RenderMatrix()
         {
-            var members = CountedMembers(oActiveOrgLevel).ToArray();
-            var sites = members.Select(user => user.Site ?? "")
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(site => site, StringComparer.CurrentCultureIgnoreCase).ToArray();
+            var sites = CountedMembers(oActiveOrgLevel)
+                .GroupBy(user => user.Site ?? "", StringComparer.OrdinalIgnoreCase)
+                .OrderBy(group => group.Key, StringComparer.CurrentCultureIgnoreCase).ToArray();
             if (sites.Length == 0) return VisualizationText("No Positions Match The Current Filters");
+
+            // Use one logarithmic scale for the visible sites to distinguish small groups in large charts.
+            double scale = .42 / Math.Log(1.0 + sites.Max(group => group.Count()));
             var grid = new Grid();
+            grid.SetResourceReference(Panel.BackgroundProperty, "ChartCanvasBrush");
             void Cell(FrameworkElement element, int row, int column)
             {
                 Grid.SetRow(element, row);
@@ -571,48 +578,71 @@ namespace StaffMap
             {
                 int index = grid.ColumnDefinitions.Count;
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MinWidth = minimum });
-                Cell(VisualizationText(label, true), 0, index);
+                var header = VisualizationText(label, true);
+                header.TextAlignment = index == 0 ? TextAlignment.Left : TextAlignment.Center;
+                header.Margin = new Thickness(1);
+                header.Padding = new Thickness(10, 8, 10, 8);
+                header.SetResourceReference(TextBlock.BackgroundProperty, "ChartRootBrush");
+                header.SetResourceReference(TextBlock.ForegroundProperty, "ChartRootTextBrush");
+                Cell(header, 0, index);
                 return index;
             }
 
             // Use raw site values as keys even when several sites share a display label.
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            Header("Container", 300);
+            Header("Container", 220);
             var columns = new Dictionary<string, (int Index, string Label)>(
                 sites.Length, StringComparer.OrdinalIgnoreCase);
-            foreach (string site in sites)
+            foreach (var group in sites)
             {
+                string site = group.Key;
                 string label = DisplayNameRules.SingleLine(oActiveOrgLevel.TextRules?.Format("Site", site) ?? site);
                 if (string.IsNullOrWhiteSpace(label)) label = "Not Specified";
-                columns.Add(site, (Header(label, 130), label));
+                columns.Add(site, (Header(label, 108), label));
             }
-            int totalColumn = Header("Total", 100);
+            int totalColumn = Header("Total", 80);
             string unit = filterOccupancy == VacantPositions ? " Vacancies" : " People";
             var visited = new HashSet<Level>();
-            void AddRow(Level level, IEnumerable<Level> path, DepartmentColor color)
+            void AddRow(Level level, IEnumerable<Level> path, DepartmentColor color, int depth)
             {
                 if (!visited.Add(level)) return;
                 int row = grid.RowDefinitions.Count;
                 grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                Cell(DepartmentButton(level, level.Caption, path, color), row, 0);
-                var users = level == oActiveOrgLevel ? members : CountedMembers(level);
+
+                // Guide the eye across empty sites without building a control for every blank cell.
+                var divider = new Border { Height = 1, VerticalAlignment = VerticalAlignment.Bottom,
+                    Opacity = .6, IsHitTestVisible = false };
+                divider.SetResourceReference(Border.BackgroundProperty, "ChartDividerBorderBrush");
+                Grid.SetColumnSpan(divider, totalColumn - 1);
+                Cell(divider, row, 1);
+
+                // Keep the label background aligned while indenting each level of the hierarchy.
+                bool parent = level.oSubs.Count > 0;
+                var name = DepartmentButton(level, level.Caption, path, color);
+                name.Padding = new Thickness(6 + depth * 16, 2, 6, 2);
+                name.Margin = new Thickness(1);
+                if (parent) ((TextBlock)name.Content).FontWeight = FontWeights.SemiBold;
+                Cell(name, row, 0);
+                var users = level == oActiveOrgLevel ? sites :
+                    CountedMembers(level).GroupBy(user => user.Site ?? "", StringComparer.OrdinalIgnoreCase);
                 int total = 0;
-                foreach (var group in users.GroupBy(user => user.Site ?? "", StringComparer.OrdinalIgnoreCase))
+                foreach (var group in users)
                 {
                     string site = group.Key;
                     var column = columns[site];
                     int count = group.Count();
                     total += count;
                     string text = count.ToString("N0");
-                    var cell = new Grid { Margin = new Thickness(2) };
-                    var fill = new Border { Opacity = .12 + .55 * count / members.Length };
+                    var cell = new Grid { Margin = new Thickness(1) };
+                    var fill = new Border { Opacity = .06 + Math.Log(1.0 + count) * scale };
                     fill.SetResourceReference(Border.BackgroundProperty, "ChartAccentBrush");
                     cell.Children.Add(fill);
                     var button = new Button
                     {
                         Content = text, Background = Brushes.Transparent,
-                        BorderThickness = new Thickness(0),
-                        Padding = new Thickness(8), ToolTip = "Show These Positions In Outline"
+                        FontWeight = parent ? FontWeights.SemiBold : FontWeights.Normal,
+                        BorderThickness = new Thickness(0), Padding = new Thickness(8),
+                        ToolTip = level.Caption + " · " + column.Label + Environment.NewLine + "Show in Outline"
                     };
                     AutomationProperties.SetName(button, level.Caption + ", " + column.Label + ": " + text + unit);
                     button.Click += (sender, args) =>
@@ -629,12 +659,101 @@ namespace StaffMap
                     cell.Children.Add(button);
                     Cell(cell, row, column.Index);
                 }
-                Cell(VisualizationText(total.ToString("N0")), row, totalColumn);
+
+                // Separate totals from the heat scale so only site counts are compared by color.
+                var sum = VisualizationText(total.ToString("N0"), parent);
+                sum.Padding = new Thickness(4, 8, 4, 8);
+                sum.Margin = new Thickness(1);
+                sum.TextAlignment = TextAlignment.Center;
+                sum.SetResourceReference(TextBlock.BackgroundProperty, color.Fill);
+                sum.SetResourceReference(TextBlock.ForegroundProperty, color.Text);
+                Cell(sum, row, totalColumn);
                 int index = 0;
-                foreach (var child in level.oSubs) AddRow(child, path.Append(child), color.Child(index++));
+                foreach (var child in level.oSubs) AddRow(child, path.Append(child), color.Child(index++), depth + 1);
             }
-            AddRow(oActiveOrgLevel, Array.Empty<Level>(), FocusedColor);
+            AddRow(oActiveOrgLevel, Array.Empty<Level>(), FocusedColor, 0);
+            MatrixHeaders.Attach(grid, oScrollViewer);
             return grid;
+        }
+
+        // Keep pinned labels outside the chart so panning cannot change the exported or printed matrix.
+        internal sealed class MatrixHeaders : Adorner
+        {
+            private readonly Grid matrix;
+            private double left, top, width, height;
+            private Button pressed;
+
+            private MatrixHeaders(Grid grid) : base(grid) => matrix = grid;
+
+            internal static void Attach(Grid grid, ScrollViewer viewer)
+            {
+                var headers = new MatrixHeaders(grid);
+                AdornerLayer layer = null;
+                void Redraw(object sender, ScrollChangedEventArgs args) => headers.InvalidateVisual();
+                grid.Loaded += (sender, args) =>
+                {
+                    layer = AdornerLayer.GetAdornerLayer(grid);
+                    layer?.Add(headers);
+                    viewer.ScrollChanged += Redraw;
+                };
+                grid.Unloaded += (sender, args) =>
+                {
+                    viewer.ScrollChanged -= Redraw;
+                    layer?.Remove(headers);
+                };
+            }
+
+            protected override void OnRender(DrawingContext context)
+            {
+                var viewport = Ancestor<ScrollContentPresenter>(matrix);
+                if (viewport == null) return;
+                Point start = viewport.TranslatePoint(new Point(), matrix);
+                Point end = viewport.TranslatePoint(new Point(viewport.ActualWidth, viewport.ActualHeight), matrix);
+                width = matrix.ColumnDefinitions[0].ActualWidth;
+                height = matrix.RowDefinitions[0].ActualHeight;
+
+                // At extreme zoom, let a label scroll away before it can obscure most of the viewport.
+                double Pin(double offset, double size, double extent, double available) =>
+                    size > available * .6 ? 0 : Math.Max(0, Math.Min(offset, extent - size));
+                left = Pin(start.X, width, matrix.ActualWidth, end.X - start.X);
+                top = Pin(start.Y, height, matrix.ActualHeight, end.Y - start.Y);
+                void Copy(double x, double y, double w, double h)
+                {
+                    var brush = new VisualBrush(matrix)
+                    {
+                        Viewbox = new Rect(0, 0, w / matrix.ActualWidth, h / matrix.ActualHeight),
+                        AutoLayoutContent = false
+                    };
+                    context.DrawRectangle(brush, null, new Rect(x, y, w, h));
+                }
+                if (left > 0) Copy(left, 0, width, matrix.ActualHeight);
+                if (top > 0) Copy(0, top, matrix.ActualWidth, height);
+                if (left > 0 && top > 0) Copy(left, top, width, height);
+            }
+
+            // Map a click on the pinned column back to the original department button.
+            internal Button DepartmentAt(Point point)
+            {
+                if (left == 0 || point.X < left || point.X >= left + width || point.Y < top + height) return null;
+                point.X -= left;
+                return Ancestor<Button>(matrix.InputHitTest(point) as DependencyObject);
+            }
+
+            protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+            {
+                pressed = DepartmentAt(e.GetPosition(this));
+                if (pressed != null) e.Handled = CaptureMouse();
+            }
+
+            protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+            {
+                if (!IsMouseCaptured) return;
+                ReleaseMouseCapture();
+                if (pressed != null && pressed == DepartmentAt(e.GetPosition(this)))
+                    pressed.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, pressed));
+                pressed = null;
+                e.Handled = true;
+            }
         }
 
         private WeightedDepartment BuildWeightedDepartments()
