@@ -41,12 +41,11 @@ namespace StaffMap
 
             // Keep the root independent of the shared department width.
             var top = Card(root, null, 0);
-            top.FormatRoot(minimumWidth, overview);
+            var color = FocusedColor;
+            top.FormatRoot(minimumWidth, overview, color);
             chart.Children.Add(top);
             if (root.IsCollapsed || visibleLevels <= 1 || root.oSubs.Count == 0) return;
-            int focusedBranch = focusPath.Count > 1 && root.DepthBelow == 1 ?
-                focusPath[0].oSubs.IndexOf(focusPath[1]) : -1;
-            bool focused = focusedBranch >= 0;
+            bool focused = color.Branch != null && root.DepthBelow == 1;
             int count = root.oSubs.Count;
 
             // Balance focused teams across short columns so five rosters still fit at a readable size.
@@ -76,7 +75,7 @@ namespace StaffMap
                 column.SetResourceReference(Border.BackgroundProperty, "ChartSurfaceBrush");
                 column.SetResourceReference(Border.BorderBrushProperty, "ChartBorderBrush");
                 departments.Children.Add(column);
-                string branch = "ChartBranch" + (focused ? focusedBranch : index) % 5;
+                string branch = color.Child(index).Branch;
                 void AddBranch(Level level, OrgLevelControl parent, int depth)
                 {
                     var card = Card(level, parent, depth);
@@ -197,22 +196,24 @@ namespace StaffMap
             }
         }
 
-        internal void FormatRoot(double minimumWidth, bool overview)
+        internal void FormatRoot(double minimumWidth, bool overview, DepartmentColor color)
         {
             // Keep the organization, its leaders and the total together above the department connectors.
             HorizontalAlignment = HorizontalAlignment.Center;
             MinWidth = minimumWidth;
             bool hasBody = oReportsStackPanel.Visibility == Visibility.Visible || oNotes.HasItems;
             var header = new Border { CornerRadius = hasBody ? new CornerRadius(6, 6, 0, 0) : new CornerRadius(6) };
-            header.SetResourceReference(Border.BackgroundProperty, "ChartRootBrush");
+            string text = color.Branch == null ? "ChartRootTextBrush" : color.Text;
+            header.SetResourceReference(Border.BackgroundProperty,
+                color.Branch == null ? "ChartRootBrush" : color.Fill);
             Grid.SetColumnSpan(header, 5);
             oCardGrid.Children.Insert(0, header);
             oMainBorder.BorderThickness = new Thickness(hasBody ? 1 : 0);
             oMainBorder.Padding = new Thickness(0);
             oReportsStackPanel.Margin = new Thickness(14, 8, 14, 10);
             oNotes.Margin = new Thickness(18, 6, 12, 8);
-            oOrgGrid.SetResourceReference(TextElement.ForegroundProperty, "ChartRootTextBrush");
-            oManagers.SetResourceReference(TextElement.ForegroundProperty, "ChartRootTextBrush");
+            oOrgGrid.SetResourceReference(TextElement.ForegroundProperty, text);
+            oManagers.SetResourceReference(TextElement.ForegroundProperty, text);
             var details = new SolidColorBrush { Opacity = 0.88 };
             BindingOperations.SetBinding(details, SolidColorBrush.ColorProperty,
                 new Binding("Foreground.Color") { Source = oHeadcount });
@@ -230,9 +231,9 @@ namespace StaffMap
             TextElement.SetFontSize(oManagers, FontSize + 1);
             oManagers.Margin = new Thickness(18, inset, 0, inset);
             oHeadcount.Margin = new Thickness(18, inset, 12, inset);
-            oHeadcount.SetResourceReference(TextBlock.ForegroundProperty, "ChartRootTextBrush");
+            oHeadcount.SetResourceReference(TextBlock.ForegroundProperty, text);
             foreach (var button in new[] { oBranchButton, oMessageButton, oEmailButton })
-                button.SetResourceReference(ForegroundProperty, "ChartRootTextBrush");
+                button.SetResourceReference(ForegroundProperty, text);
             if (Organization.DepthBelow == 2)
             {
                 int teams = Organization.TeamCount;

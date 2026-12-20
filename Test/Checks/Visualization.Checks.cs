@@ -107,6 +107,17 @@ internal static partial class StaffMapChecks
                     foreach (var field in Descendants<TextBlock>(card).Where(text => text.IsVisible))
                         CheckSingleLine(field, card);
                 }
+                // The second top-level branch keeps its roster color, including in aggregate layouts.
+                if (!picker.IsVisible)
+                {
+                    var department = Descendants<OrgLevelControl>(canvas).FirstOrDefault(card =>
+                        card.Organization.Description == "Company B");
+                    var fill = department?.Background ?? Descendants<Button>(canvas).First(button =>
+                        (button.Tag as OrgLevelConstruction.OrgLevel)?.Description == "Company B").Background;
+                    Require(fill == window.FindResource("ChartBranch1Brush"),
+                        style + " changes the department color.");
+                }
+
                 if (style == "Outline")
                 {
                     var rows = Descendants<TreeViewItem>(canvas).Select(item => (Grid)item.Header).ToArray();
@@ -178,7 +189,11 @@ internal static partial class StaffMapChecks
                         window.FindResource("ChartSearchSelectedBrush") &&
                         sector.Children.OfType<TextBlock>().All(label => label.Foreground ==
                             window.FindResource("ChartSelectedTextBrush")), "Search does not highlight the sector.");
+                    ((ComboBox)window.FindName("oThemeSelection")).SelectedValue = "Dark";
                     query.Clear();
+                    Require(company.Background == window.FindResource("ChartBranch0Brush"),
+                        "Clearing search did not restore the department's dark color.");
+                    ((ComboBox)window.FindName("oThemeSelection")).SelectedValue = "Light";
                     Rect area = company.Clip.Bounds;
                     var point = Enumerable.Range(1, 19).SelectMany(x => Enumerable.Range(1, 19)
                         .Select(y => new Point(area.X + area.Width * x / 20, area.Y + area.Height * y / 20)))
@@ -190,6 +205,10 @@ internal static partial class StaffMapChecks
                 company.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, company));
                 Require(((Panel)window.FindName("oBreadcrumbs")).Children.Count == 3,
                     style + " cannot drill into a container.");
+                var product = Descendants<Button>(canvas).First(button =>
+                    (button.Tag as OrgLevelConstruction.OrgLevel)?.Description == "Product Team");
+                Require(product.Background == window.FindResource("ChartBranch0SubtleBrush"),
+                    style + " changes a team's color after focusing its parent.");
                 window.ApplyView(window.Document.SavedViews.Single(view => view.Name == style));
                 window.SaveChartXps(System.IO.Path.Combine(directory, style + ".xps"));
 

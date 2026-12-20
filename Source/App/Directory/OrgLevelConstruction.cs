@@ -12,6 +12,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
@@ -665,22 +666,25 @@ namespace StaffMap
             }
         }
 
-        public static TreeNodeModel<OrgLevelControl> CreateTree(OrgLevel parent,
+        internal static TreeNodeModel<OrgLevelControl> CreateTree(OrgLevel parent,
             List<TreeNodeModel<OrgLevelControl>> nodes, TreeNodeModel<OrgLevelControl> parentNode = null,
             int visibleLevels = int.MaxValue, Func<UserStruct, bool> filter = null, bool summary = false,
-            Dictionary<Guid, Queue<OrgLevelControl>> existing = null, bool vacancies = false)
+            Dictionary<Guid, Queue<OrgLevelControl>> existing = null, bool vacancies = false,
+            DepartmentColor color = default)
         {
             var control = existing != null && existing.TryGetValue(parent.DocumentId, out var cards) &&
                 cards.Count > 0 ? cards.Dequeue() : new OrgLevelControl { Margin = new Thickness(0) };
             control.ParentDepartment = parentNode?.Item;
             control.SetOrganization(parent, visibleLevels <= 1, treeView: true, filter: filter, summary: summary,
                 vacancies: vacancies);
+            control.SetResourceReference(Control.BackgroundProperty, color.Fill);
+            control.oOrgGrid.SetResourceReference(TextElement.ForegroundProperty, color.Text);
             var node = new TreeNodeModel<OrgLevelControl>(control) { Y = parentNode == null ? 0 : parentNode.Y + 1 };
             nodes.Add(node);
             if (!parent.IsCollapsed && visibleLevels > 1)
                 foreach (OrgLevel child in parent.oSubs)
                     node.Children.Add(CreateTree(child, nodes, node, visibleLevels - 1, filter, summary, existing,
-                        vacancies));
+                        vacancies, color.Child(node.Children.Count)));
             return node;
         }
 
@@ -935,10 +939,10 @@ namespace StaffMap
             canvas.Children.Add(path);
         }
 
-        public static OrgLevelNested CreateTree(OrgLevel parent, Orientation orientation, int level = 0,
+        internal static OrgLevelNested CreateTree(OrgLevel parent, Orientation orientation, int level = 0,
             int visibleLevels = int.MaxValue, OrgLevelControl parentControl = null,
             Func<UserStruct, bool> filter = null, OrgLevelNested existing = null, double spacingScale = 1,
-            bool vacancies = false)
+            bool vacancies = false, DepartmentColor color = default)
         {
             var childOrientation = parent.DepthBelow <= 1 ? orientation :
                 (orientation == Orientation.Vertical ? Orientation.Horizontal : Orientation.Vertical);
@@ -951,7 +955,8 @@ namespace StaffMap
             control.oStack.Orientation = childOrientation;
             control.OrgLevel.ParentDepartment = parentControl;
             control.OrgLevel.SetOrganization(parent, visibleLevels <= 1, filter: filter, vacancies: vacancies);
-            control.oMainBorder.SetResourceReference(Border.BackgroundProperty, "ChartLevel" + level % 4 + "Brush");
+            control.oMainBorder.SetResourceReference(Border.BackgroundProperty, color.Fill);
+            control.OrgLevel.oOrgGrid.SetResourceReference(TextElement.ForegroundProperty, color.Text);
 
             // Match siblings by department so expanding or pruning one branch leaves the others attached.
             var children = control.oStack.Children;
@@ -965,7 +970,7 @@ namespace StaffMap
                 OrgLevelNested placed = null;
                 previous?.TryGetValue(child.DocumentId, out placed);
                 branch[index] = CreateTree(child, orientation, level + 1, visibleLevels - 1,
-                    control.OrgLevel, filter, placed, spacingScale, vacancies);
+                    control.OrgLevel, filter, placed, spacingScale, vacancies, color.Child(index));
             }
             SetCardOrder(children, branch);
             return control;

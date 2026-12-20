@@ -506,7 +506,7 @@ namespace StaffMap
                     .ToDictionary(group => group.Key, group => new Queue<OrgLevelControl>(group)) : null;
                 OrgLevelConstruction.CreateTree(oActiveOrgLevel, nodes, visibleLevels: visibleLevels,
                     filter: MatchesFilter, summary: style == OrgLayoutStyle.RadialTree, existing: cards,
-                    vacancies: filterOccupancy == VacantPositions);
+                    vacancies: filterOccupancy == VacantPositions, color: FocusedColor);
                 OrgLevelConstruction.PlaceNodes(oCanvas, nodes, style, (int)oTreeSpacing.SelectedItem,
                     reuseCards, spacingScale);
             }
@@ -517,7 +517,7 @@ namespace StaffMap
                 var nested = oCanvas.Children.OfType<OrgLevelNested>().FirstOrDefault();
                 var root = OrgLevelConstruction.CreateTree(oActiveOrgLevel, orientation,
                     visibleLevels: visibleLevels, filter: MatchesFilter, existing: nested, spacingScale: spacingScale,
-                    vacancies: filterOccupancy == VacantPositions);
+                    vacancies: filterOccupancy == VacantPositions, color: FocusedColor);
                 OrgLevelConstruction.SetCardOrder(oCanvas.Children, new[] { root });
                 Canvas.SetLeft(root, 0);
                 Canvas.SetTop(root, 0);

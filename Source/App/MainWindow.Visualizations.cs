@@ -18,12 +18,15 @@ namespace StaffMap
         private const string AutomaticLayout = "Automatic";
         private Guid? focusedPositionId;
         private bool configuringVisualization;
-        private readonly Dictionary<Button, string> visualizationFills = new Dictionary<Button, string>();
+
+        private DepartmentColor FocusedColor => focusPath.Count < 2 ? default :
+            new DepartmentColor(focusPath[0].oSubs.IndexOf(focusPath[1]), focusPath.Count - 1);
 
         private sealed class WeightedDepartment
         {
             internal Level Level;
             internal IEnumerable<Level> Path;
+            internal DepartmentColor Color;
             internal readonly List<WeightedDepartment> Children = new List<WeightedDepartment>();
             internal int Total;
             internal bool IsDirect;
@@ -114,7 +117,6 @@ namespace StaffMap
 
         private void ConfigureVisualization(OrgLayoutStyle style)
         {
-            visualizationFills.Clear();
             bool people = IsPersonView(style);
             oPersonTools.Visibility = people ? Visibility.Visible : Visibility.Collapsed;
             oHierarchyTools.Visibility = people || style == OrgLayoutStyle.Matrix ?
@@ -171,14 +173,16 @@ namespace StaffMap
             };
         }
 
-        private Button DepartmentButton(Level level, string text, IEnumerable<Level> path,
+        private Button DepartmentButton(Level level, string text, IEnumerable<Level> path, DepartmentColor color,
             FrameworkElement content = null)
         {
             var button = new Button
             {
                 Content = content ?? VisualizationText(text, group: true), Tag = level, ToolTip = text,
+                CommandParameter = color,
                 HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(4)
             };
+            color.Apply(button);
             AutomationProperties.SetName(button, text);
             button.Click += (sender, args) => { if (!bBusy && level != oActiveOrgLevel) ShowFocusedDepartment(path); };
             return button;
@@ -457,11 +461,11 @@ namespace StaffMap
                 }
                 return row;
             }
-            TreeViewItem Department(Level level, int depth, IEnumerable<Level> path)
+            TreeViewItem Department(Level level, int depth, IEnumerable<Level> path, DepartmentColor color)
             {
                 var item = new TreeViewItem
                 {
-                    Header = Row(DepartmentButton(level, level.Caption, path), "Container", "",
+                    Header = Row(DepartmentButton(level, level.Caption, path, color), "Container", "",
                         CountedMembers(level, false).Count().ToString("N0"),
                         CountedMembers(level).Count().ToString("N0"), depth),
                     Tag = level, IsExpanded = !level.IsCollapsed && depth + 1 < visibleLevels,
@@ -499,8 +503,9 @@ namespace StaffMap
                             Style = (Style)FindResource("OutlineTreeItem")
                         });
                     }
+                    int index = 0;
                     foreach (var child in level.oSubs)
-                        item.Items.Add(Department(child, depth + 1, path.Append(child)));
+                        item.Items.Add(Department(child, depth + 1, path.Append(child), color.Child(index++)));
                 }
                 // Keep the expander available without building hidden rows.
                 else if (level.oSubs.Count > 0 || direct.Any()) item.Items.Add("");
@@ -535,7 +540,7 @@ namespace StaffMap
             tree.SetResourceReference(Control.ForegroundProperty, "ChartTextBrush");
             ScrollViewer.SetHorizontalScrollBarVisibility(tree, ScrollBarVisibility.Disabled);
             ScrollViewer.SetVerticalScrollBarVisibility(tree, ScrollBarVisibility.Disabled);
-            tree.Items.Add(Department(oActiveOrgLevel, 0, Array.Empty<Level>()));
+            tree.Items.Add(Department(oActiveOrgLevel, 0, Array.Empty<Level>(), FocusedColor));
             var panel = new StackPanel();
             Grid.SetIsSharedSizeScope(panel, true);
             panel.Children.Add(Row(VisualizationText("Container / Person", true),
@@ -584,12 +589,12 @@ namespace StaffMap
             int totalColumn = Header("Total", 100);
             string unit = filterOccupancy == VacantPositions ? " Vacancies" : " People";
             var visited = new HashSet<Level>();
-            void AddRow(Level level, IEnumerable<Level> path)
+            void AddRow(Level level, IEnumerable<Level> path, DepartmentColor color)
             {
                 if (!visited.Add(level)) return;
                 int row = grid.RowDefinitions.Count;
                 grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                Cell(DepartmentButton(level, level.Caption, path), row, 0);
+                Cell(DepartmentButton(level, level.Caption, path, color), row, 0);
                 var users = level == oActiveOrgLevel ? members : CountedMembers(level);
                 int total = 0;
                 foreach (var group in users.GroupBy(user => user.Site ?? "", StringComparer.OrdinalIgnoreCase))
@@ -625,9 +630,10 @@ namespace StaffMap
                     Cell(cell, row, column.Index);
                 }
                 Cell(VisualizationText(total.ToString("N0")), row, totalColumn);
-                foreach (var child in level.oSubs) AddRow(child, path.Append(child));
+                int index = 0;
+                foreach (var child in level.oSubs) AddRow(child, path.Append(child), color.Child(index++));
             }
-            AddRow(oActiveOrgLevel, Array.Empty<Level>());
+            AddRow(oActiveOrgLevel, Array.Empty<Level>(), FocusedColor);
             return grid;
         }
 
@@ -636,15 +642,16 @@ namespace StaffMap
             var departments = new HashSet<Level>();
             var people = new HashSet<UserStruct>();
             // Count shared departments and positions only on their first path through the hierarchy.
-            WeightedDepartment Visit(Level level, IEnumerable<Level> path)
+            WeightedDepartment Visit(Level level, IEnumerable<Level> path, DepartmentColor color)
             {
                 if (!departments.Add(level)) return null;
                 int direct = level.Positions.Count(user => MatchesFilter(user) &&
                     (filterOccupancy == VacantPositions || !user.IsVacant) && people.Add(user));
-                var node = new WeightedDepartment { Level = level, Path = path, Total = direct };
+                var node = new WeightedDepartment { Level = level, Path = path, Total = direct, Color = color };
+                int index = 0;
                 foreach (var child in level.oSubs)
                 {
-                    var next = Visit(child, path.Append(child));
+                    var next = Visit(child, path.Append(child), color.Child(index++));
                     if (next == null || next.Total == 0) continue;
                     node.Children.Add(next);
                     node.Total += next.Total;
@@ -653,18 +660,10 @@ namespace StaffMap
                 // Direct positions need a separate region only when there are also children to draw.
                 if (direct > 0 && node.Children.Count > 0)
                     node.Children.Add(new WeightedDepartment
-                        { Level = level, Path = path, Total = direct, IsDirect = true });
+                        { Level = level, Path = path, Total = direct, IsDirect = true, Color = color });
                 return node;
             }
-            return Visit(oActiveOrgLevel, Array.Empty<Level>());
-        }
-
-        private void SetRegionFill(Button button, int depth)
-        {
-            // Keep the resource key so clearing a search restores the current theme's color.
-            string fill = "ChartLevel" + depth % 4 + "Brush";
-            button.SetResourceReference(Control.BackgroundProperty, fill);
-            visualizationFills.Add(button, fill);
+            return Visit(oActiveOrgLevel, Array.Empty<Level>(), FocusedColor);
         }
 
         private FrameworkElement RenderTreemap(WeightedDepartment root)
@@ -673,7 +672,7 @@ namespace StaffMap
             void Draw(WeightedDepartment node, Rect bounds, int depth)
             {
                 if (bounds.Width <= 2 || bounds.Height <= 2) return;
-                var tile = DepartmentButton(node.Level, node.Caption, node.Path);
+                var tile = DepartmentButton(node.Level, node.Caption, node.Path, node.Color);
                 tile.Width = bounds.Width;
                 tile.Height = bounds.Height;
                 tile.ClipToBounds = true;
@@ -682,7 +681,6 @@ namespace StaffMap
                 label.MaxWidth = Math.Max(0, bounds.Width - 16);
                 label.TextWrapping = TextWrapping.NoWrap;
                 label.TextTrimming = TextTrimming.CharacterEllipsis;
-                SetRegionFill(tile, depth);
                 Canvas.SetLeft(tile, bounds.X);
                 Canvas.SetTop(tile, bounds.Y);
                 canvas.Children.Add(tile);
@@ -761,10 +759,9 @@ namespace StaffMap
                 string title = node.Caption;
                 var content = new Canvas { Width = canvas.Width, Height = canvas.Height };
                 var shape = new Path { Data = geometry, StrokeThickness = 1 };
-                var button = DepartmentButton(node.Level, title, node.Path, content);
+                var button = DepartmentButton(node.Level, title, node.Path, node.Color, content);
                 button.Clip = geometry;
                 button.Style = (Style)FindResource("ChartRegionButton");
-                SetRegionFill(button, level);
                 shape.SetBinding(Shape.FillProperty, new Binding(nameof(Background)) { Source = button });
                 shape.SetBinding(Shape.StrokeProperty, new Binding(nameof(BorderBrush)) { Source = button });
                 content.Children.Add(shape);
@@ -814,12 +811,11 @@ namespace StaffMap
                         active ? "ChartSearchSelectedBrush" : "ChartSearchBrush");
                     button.SetResourceReference(Control.ForegroundProperty, "ChartSelectedTextBrush");
                 }
+                else if (button.CommandParameter is DepartmentColor color) color.Apply(button);
                 else
                 {
                     button.ClearValue(Control.ForegroundProperty);
-                    if (visualizationFills.TryGetValue(button, out string fill))
-                        button.SetResourceReference(Control.BackgroundProperty, fill);
-                    else button.ClearValue(Control.BackgroundProperty);
+                    button.ClearValue(Control.BackgroundProperty);
                 }
                 if (active && target == null) target = button;
             }

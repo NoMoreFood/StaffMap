@@ -37,6 +37,34 @@ namespace StaffMap
         }
     }
 
+    // Each placement inherits its top-level department's color, including shared teams.
+    internal readonly struct DepartmentColor
+    {
+        internal const int Count = 5;
+        internal readonly string Branch;
+        private readonly int depth;
+
+        internal DepartmentColor(int index, int depth) : this(BranchKey(index), depth) { }
+
+        private DepartmentColor(string branch, int depth)
+        {
+            Branch = branch;
+            this.depth = depth;
+        }
+
+        internal static string BranchKey(int index) => "ChartBranch" + index % Count;
+        internal DepartmentColor Child(int index) => new DepartmentColor(Branch ?? BranchKey(index), depth + 1);
+        internal string Text => Branch == null ? "ChartTextBrush" : Branch + "TextBrush";
+        internal string Fill => Branch == null ? "ChartSurfaceBrush" :
+            Branch + (depth == 1 ? "Brush" : depth % 2 == 0 ? "SubtleBrush" : "PaleBrush");
+
+        internal void Apply(Button button)
+        {
+            button.SetResourceReference(Control.BackgroundProperty, Fill);
+            button.SetResourceReference(Control.ForegroundProperty, Text);
+        }
+    }
+
     internal static class AppTheme
     {
         private static readonly string[,] DarkPalette =
@@ -71,11 +99,7 @@ namespace StaffMap
             { "ChartBranch3TextBrush", "#F1BC83" },
             { "ChartBranch3Brush", "#49372C" },
             { "ChartBranch4TextBrush", "#FFACC3" },
-            { "ChartBranch4Brush", "#4C303F" },
-            { "ChartLevel0Brush", "#212A36" },
-            { "ChartLevel1Brush", "#223246" },
-            { "ChartLevel2Brush", "#223B32" },
-            { "ChartLevel3Brush", "#3C3328" }
+            { "ChartBranch4Brush", "#4C303F" }
         };
 
         internal static bool WindowsUsesDarkMode()
@@ -134,6 +158,22 @@ namespace StaffMap
                 }
                 else color = (Color)ColorConverter.ConvertFromString(DarkPalette[index, 1]);
                 resources[key] = new SolidColorBrush(color);
+            }
+
+            // Blend opaque descendant fills with the current surface so underlying links never show through.
+            Color surface = ((SolidColorBrush)resources["ChartSurfaceBrush"]).Color;
+            for (int index = 0; index < DepartmentColor.Count; index++)
+            {
+                string branch = DepartmentColor.BranchKey(index);
+                Color fill = ((SolidColorBrush)resources[branch + "Brush"]).Color;
+                SolidColorBrush Tint(double weight)
+                {
+                    byte Mix(byte a, byte b) => (byte)Math.Round(a + (b - a) * weight);
+                    return new SolidColorBrush(Color.FromRgb(Mix(surface.R, fill.R), Mix(surface.G, fill.G),
+                        Mix(surface.B, fill.B)));
+                }
+                resources[branch + "SubtleBrush"] = Tint(.6);
+                resources[branch + "PaleBrush"] = Tint(.3);
             }
 
             // Native WPF templates also look up these system resources for text, popups, and ribbon headers.

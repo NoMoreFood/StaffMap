@@ -35,10 +35,6 @@
             <SolidColorBrush x:Key="ChartBranch3Brush" Color="#FFF1DF"/>
             <SolidColorBrush x:Key="ChartBranch4TextBrush" Color="#A14061"/>
             <SolidColorBrush x:Key="ChartBranch4Brush" Color="#FCEBF1"/>
-            <SolidColorBrush x:Key="ChartLevel0Brush" Color="White"/>
-            <SolidColorBrush x:Key="ChartLevel1Brush" Color="AliceBlue"/>
-            <SolidColorBrush x:Key="ChartLevel2Brush" Color="Honeydew"/>
-            <SolidColorBrush x:Key="ChartLevel3Brush" Color="OldLace"/>
         </ResourceDictionary>
     </ResourceDictionary.MergedDictionaries>
     <DataTemplate x:Key="PositionNameTemplate">
