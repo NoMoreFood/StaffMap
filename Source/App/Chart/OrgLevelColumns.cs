@@ -109,6 +109,8 @@ namespace StaffMap
             double rootCenter = Center(top);
             var centers = departments.Children.Cast<Border>().Select(Center).ToArray();
             Connect(rootCenter, 0, rootCenter, middle);
+            OrgLevelConstruction.AddArrowhead(links, new Point(rootCenter, 0), new Vector(0, 1),
+                Math.Min(7, middle), "ChartConnectorBorderBrush");
             if (columns > 1) Connect(centers[0], middle, centers.Last(), middle);
             foreach (double center in centers) Connect(center, middle, center, links.ActualHeight);
         }

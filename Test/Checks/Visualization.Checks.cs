@@ -209,6 +209,20 @@ internal static partial class StaffMapChecks
                 Descendants<Polyline>(canvas).Count(line => (string)line.Tag == "DottedReportingLine") == 1 &&
                 Descendants<OrgIndividual>(canvas).Count() == 3,
                 "The relationship neighborhood invents, omits, or duplicates manager links.");
+
+            // Both primary and secondary arrowheads must touch the manager, including on a dashed line.
+            Layout(content, window.Width, window.Height);
+            var network = Descendants<Canvas>(canvas).Single();
+            foreach (var link in network.Children.OfType<Polyline>())
+            {
+                Guid id = (string)link.Tag == "PrimaryReportingLine" ? alicePosition : blakePosition;
+                var manager = network.Children.OfType<Border>().Single(card => ((UserStruct)card.Tag).PositionId == id);
+                Point tip = link.TranslatePoint(link.Points.Last(), manager);
+                Require(Rect.Inflate(new Rect(manager.RenderSize), 2, 2).Contains(tip) &&
+                    network.Children.OfType<System.Windows.Shapes.Path>().Any(arrow => arrow.Data.StrokeContains(
+                        new Pen(Brushes.Black, 3), manager.TranslatePoint(tip, arrow))),
+                    "A reporting arrow does not point at its manager.");
+            }
             var dotted = (RibbonCheckBox)window.FindName("oShowDottedLines");
             dotted.IsChecked = false;
             Require(!Descendants<Polyline>(canvas).Any(line => (string)line.Tag == "DottedReportingLine") &&
@@ -482,6 +496,8 @@ internal static partial class StaffMapChecks
             double gutter = leaves[1].Left - leaves[0].Right;
             Require(cards.Length == count + 1 && leaves.Length == count && gutter > 0 &&
                 HasLine(spine, Bounds(parent).Bottom + 2), "The paired group has extra cards or a detached trunk.");
+            Require(HasLine(spine - 4, Bounds(parent).Bottom + 7) && HasLine(spine + 4, Bounds(parent).Bottom + 7),
+                "The shared connector has no arrow pointing to the parent.");
             Require(leaves.All(box => Math.Abs(box.Width - leaves[0].Width) <= .5),
                 "Bottom-level cards with different names or notes have different widths.");
             var firstPair = leaves.Take(2);

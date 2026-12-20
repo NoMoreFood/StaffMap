@@ -817,6 +817,31 @@ namespace StaffMap
             DrawConnections(canvas, nodes, horizontal, radial, levelSpacing);
         }
 
+        // Intersect the center line with a rectangular card so the arrow ends at its edge.
+        internal static Vector EdgeOffset(Size size, Vector direction) => direction /
+            Math.Max(Math.Abs(direction.X) / (size.Width / 2), Math.Abs(direction.Y) / (size.Height / 2));
+
+        private static void DrawArrowhead(StreamGeometryContext context, Point tip, Vector towardReport, double length)
+        {
+            towardReport.Normalize();
+            Point tail = tip + towardReport * length;
+            var wing = new Vector(-towardReport.Y, towardReport.X) * (length * .6);
+            context.BeginFigure(tail + wing, false, false);
+            context.LineTo(tip, true, false);
+            context.LineTo(tail - wing, true, false);
+        }
+
+        // Keep the arrowhead solid even when the reporting line is dashed.
+        internal static void AddArrowhead(Canvas canvas, Point tip, Vector towardReport, double length, string brush)
+        {
+            var geometry = new StreamGeometry();
+            using (var context = geometry.Open()) DrawArrowhead(context, tip, towardReport, length);
+            geometry.Freeze();
+            var arrow = new Path { Data = geometry, StrokeThickness = 1.5, IsHitTestVisible = false };
+            arrow.SetResourceReference(Shape.StrokeProperty, brush);
+            canvas.Children.Add(arrow);
+        }
+
         private static void DrawConnections(Canvas canvas, List<TreeNodeModel<OrgLevelControl>> nodes,
             bool horizontal, bool radial, double levelSpacing)
         {
@@ -831,10 +856,17 @@ namespace StaffMap
                     {
                         var start = new Point(Canvas.GetLeft(parent) + parent.ActualWidth * (radial ? .5 : 1),
                             Canvas.GetTop(parent) + parent.ActualHeight / 2);
+                        if (horizontal)
+                            DrawArrowhead(context, start, new Vector(1, 0), Math.Min(7, levelSpacing * .5));
                         foreach (var child in node.Children)
                         {
                             var end = new Point(Canvas.GetLeft(child.Item) + (radial ? child.Item.ActualWidth / 2 : 0),
                                 Canvas.GetTop(child.Item) + child.Item.ActualHeight / 2);
+                            if (radial)
+                            {
+                                Vector back = end - start;
+                                DrawArrowhead(context, start + EdgeOffset(parent.RenderSize, back), back, 7);
+                            }
                             context.BeginFigure(start, false, false);
                             if (!radial)
                             {
@@ -848,6 +880,7 @@ namespace StaffMap
                     }
                     var origin = new Point(Canvas.GetLeft(parent) + parent.ActualWidth / 2,
                         Canvas.GetTop(parent) + parent.ActualHeight);
+                    DrawArrowhead(context, origin, new Vector(0, 1), Math.Min(7, levelSpacing * .45));
                     if (node.PairedLeafGap.HasValue)
                     {
                         // Join each pair at mid-height and end the shared trunk at the final row.

@@ -331,7 +331,7 @@ namespace StaffMap
                 user => PersonCard(user, user == selected));
 
             // Measure cards in the chart so connectors use the displayed font, text size and layout rounding.
-            var legend = VisualizationText("Arrows point from manager to report. Solid lines show primary reporting. " +
+            var legend = VisualizationText("Arrows point to managers. Solid lines show primary reporting. " +
                 "Dashed lines show secondary reporting.");
             var canvas = new Canvas();
             panel.Children.Add(legend);
@@ -371,8 +371,6 @@ namespace StaffMap
             // Trim each link to the two card edges before drawing the arrowhead.
             Point Center(Border card) => new Point(Canvas.GetLeft(card) + card.DesiredSize.Width / 2,
                 Canvas.GetTop(card) + card.DesiredSize.Height / 2);
-            Vector EdgeOffset(Size size, Vector direction) => direction /
-                Math.Max(Math.Abs(direction.X) / (size.Width / 2), Math.Abs(direction.Y) / (size.Height / 2));
 
             // Draw directed links only among the selected person's immediate reporting neighborhood.
             foreach (var pair in cards)
@@ -383,20 +381,17 @@ namespace StaffMap
                     managers = managers.Concat(pair.Key.SecondaryManagers).Distinct();
                 foreach (var manager in managers)
                 {
-                    if (!cards.TryGetValue(manager, out var source)) continue;
-                    var target = pair.Value;
+                    if (!cards.TryGetValue(manager, out var target)) continue;
+                    var source = pair.Value;
                     Point start = Center(source), end = Center(target);
                     Vector direction = end - start;
                     if (direction.Length == 0) continue;
-                    start += EdgeOffset(source.DesiredSize, direction);
-                    end -= EdgeOffset(target.DesiredSize, direction);
-                    direction.Normalize();
-                    var wing = new Vector(-direction.Y, direction.X) * 5;
+                    start += OrgLevelConstruction.EdgeOffset(source.DesiredSize, direction);
+                    end -= OrgLevelConstruction.EdgeOffset(target.DesiredSize, direction);
                     bool dotted = manager != primary;
                     var line = new Polyline
                     {
-                        Points = new PointCollection { start, end, end - direction * 10 + wing, end,
-                            end - direction * 10 - wing },
+                        Points = new PointCollection { start, end },
                         StrokeThickness = 1.5, IsHitTestVisible = false,
                         Tag = dotted ? "DottedReportingLine" : "PrimaryReportingLine"
                     };
@@ -404,6 +399,7 @@ namespace StaffMap
                     line.SetResourceReference(Shape.StrokeProperty, "ChartSecondaryTextBrush");
                     Panel.SetZIndex(line, -1);
                     canvas.Children.Add(line);
+                    OrgLevelConstruction.AddArrowhead(canvas, end, -direction, 9, "ChartSecondaryTextBrush");
                 }
             }
         }

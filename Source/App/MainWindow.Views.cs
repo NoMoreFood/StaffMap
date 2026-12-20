@@ -413,14 +413,8 @@ namespace StaffMap
                     line.SetResourceReference(Shape.StrokeProperty, "ChartAccentBrush");
                     oCanvas.Children.Add(line);
                     Point end = points.Last();
-                    double tail = end.X + (points[points.Count - 2].X < end.X ? -5 : 5);
-                    var arrow = new Polyline
-                    {
-                        Points = new PointCollection { new Point(tail, end.Y - 3), end, new Point(tail, end.Y + 3) },
-                        StrokeThickness = 1.5, IsHitTestVisible = false
-                    };
-                    arrow.SetResourceReference(Shape.StrokeProperty, "ChartAccentBrush");
-                    oCanvas.Children.Add(arrow);
+                    OrgLevelConstruction.AddArrowhead(oCanvas, end, points[points.Count - 2] - end, 5,
+                        "ChartAccentBrush");
                 }
         }
     }
