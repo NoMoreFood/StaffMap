@@ -605,6 +605,36 @@ internal static partial class StaffMapChecks
             string.Format("Repeated fitting moves the chart: {0} -> {1}.", before, after));
         Layout(content, 760, 460);
         Render(content, System.IO.Path.Combine(output, "Narrow.png"), 144);
+
+        // A name that fits on one long line must not widen every card at the same depth.
+        var team = organization.oSubs[0].oSubs[0];
+        var widths = new Dictionary<string, double>();
+        foreach (string name in new[] { team.Description, "Service Delivery and Market Research" })
+        {
+            team.Description = name;
+            foreach (string style in new[] { "VerticalCondensed", "HorizontalCondensed", "VerticalTree",
+                "HorizontalTree", "PairedLeafTree", "RadialTree", "DepartmentColumns", "TeamOverview" })
+            {
+                buttons[style].IsChecked = true;
+                Layout(content, 1180, 720);
+                var card = Descendants<OrgLevelControl>(canvas).Single(item => item.Organization == team);
+                var heading = (TextBlock)card.FindName("oOrgLevelLabel");
+                var focus = (Button)card.FindName("oFocusButton");
+                if (!widths.TryGetValue(style, out double width)) widths.Add(style, card.ActualWidth);
+                else Require(heading.Text == name && heading.ActualHeight > 2 * heading.FontSize &&
+                    card.ActualWidth <= width + 1 &&
+                    heading.TranslatePoint(new Point(heading.ActualWidth, 0), focus).X <= 1,
+                    $"{style} failed to wrap the group name beside Focus at the original width of {width:F1}.");
+            }
+        }
+
+        // The title above a visualization must fit the chart even for an unbroken name.
+        organization.Description = new string('W', 160);
+        buttons["Treemap"].IsChecked = true;
+        Layout(content, 1180, 720);
+        var title = Descendants<TextBlock>(canvas).Single(text => text.Text.EndsWith(organization.Description));
+        Require(title.ActualHeight > 2 * title.FontSize && title.ActualWidth <= Descendants<Canvas>(canvas)
+            .Single().ActualWidth, "The organization name stretches the chart title beyond the treemap.");
         window.Close();
     }
 

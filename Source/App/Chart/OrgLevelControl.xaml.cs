@@ -368,6 +368,9 @@ namespace StaffMap
                 Organization.DocumentId == organization.DocumentId && organization.DocumentId != Guid.Empty;
             Organization = organization;
 
+            // Reserve a short heading while measuring shared widths. The root has a row of its own.
+            oOrgLevelLabel.MaxWidth = FontSize * (ParentDepartment == null ? 12 : 7);
+
             // Keep unfiltered rosters on the direct list-copy path.
             IEnumerable<UserStruct> Filtered(IEnumerable<UserStruct> users) =>
                 filter == null ? users : users.Where(filter);
@@ -409,6 +412,14 @@ namespace StaffMap
             oBranchButton.ToolTip = isCollapsed ? "Show Child Containers" : "Hide Nested Containers";
             System.Windows.Automation.AutomationProperties.SetName(oBranchButton,
                 action + " Under " + organization.Caption);
+        }
+
+        internal void FitHeading(double cardWidth)
+        {
+            // Leave room for controls and any other fields beside the name.
+            var margin = oOrgLevelLabel.Margin;
+            double width = cardWidth - (ActualWidth - oOrgGrid.ActualWidth) - margin.Left - margin.Right;
+            if (width > oOrgLevelLabel.MaxWidth) oOrgLevelLabel.MaxWidth = Math.Min(width, 320);
         }
 
         private void Branch_Click(object sender, RoutedEventArgs e)

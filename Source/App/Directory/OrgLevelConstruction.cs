@@ -749,14 +749,14 @@ namespace StaffMap
                 double width = level.Max(node => node.Item.DesiredSize.Width);
                 foreach (var node in level)
                 {
-                    if (node.Item.DesiredSize.Width < width)
-                    {
-                        node.Item.Width = width;
-                        node.Item.Measure(available);
-                    }
-                    node.Width = horizontal || radial ? 0 : node.Item.DesiredSize.Width;
+                    node.Item.FitHeading(width);
+                    if (node.Item.DesiredSize.Width < width) node.Item.Width = width;
+                    node.Width = horizontal || radial ? 0 : width;
                 }
             }
+
+            // Use the final line counts for row heights and connector positions.
+            canvas.UpdateLayout();
             TreeHelpers<OrgLevelControl>.CalculateNodePositions(nodes[0], horizontal || radial ? 1 : horizontalSpacing);
             int depth = nodes.Max(node => node.Y);
 

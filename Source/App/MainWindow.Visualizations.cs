@@ -227,10 +227,20 @@ namespace StaffMap
         {
             var panel = new StackPanel();
             oCanvas.Children.Add(panel);
+            RenderVisualizationContent(panel, style);
+
+            // Wrap the organization name to the width of the chart below it.
             string layoutName = style.ToString();
             string title = oLayoutStyleGroup.Items.OfType<RibbonToggleButton>()
                 .Single(button => (string)button.Tag == layoutName).ToolTipTitle;
-            panel.Children.Add(VisualizationText(title + " — " + oActiveOrgLevel.Caption, true));
+            var heading = VisualizationText(title + " — " + oActiveOrgLevel.Caption, true, group: true);
+            heading.HorizontalAlignment = HorizontalAlignment.Left;
+            heading.MaxWidth = Math.Max(heading.MaxWidth, GetChartBounds().Right - heading.Margin.Left);
+            panel.Children.Insert(0, heading);
+        }
+
+        private void RenderVisualizationContent(StackPanel panel, OrgLayoutStyle style)
+        {
             if (IsPersonView(style))
             {
                 if (!(oFocusPerson.SelectedItem is UserStruct selected))

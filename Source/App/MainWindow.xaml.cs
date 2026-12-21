@@ -525,6 +525,16 @@ namespace StaffMap
             else if (columns) RenderColumns(spacingScale);
             else RenderVisualization(style);
 
+            // The centered roster heading can use the full chart width above the shared columns.
+            if (condensed || columns)
+            {
+                oCanvas.UpdateLayout();
+                var chart = oCanvas.Children[0];
+                foreach (var card in Descendants<OrgLevelControl>(chart))
+                    card.FitHeading(columns && card.ParentDepartment == null ?
+                        chart.RenderSize.Width : card.ActualWidth);
+            }
+
             // Reserve panning space once so fitting never moves or rounds the chart's elements again.
             if (orthogonalTree || condensed || (columns && !ShowingOverview))
                 DrawDottedReportingLines(columns);
